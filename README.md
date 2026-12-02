@@ -1,5 +1,7 @@
 # Equity report grader (multi-agent prototype)
 
+> **Also in this repo: [Portfolio Lab](PORTFOLIO_LAB.md)**, which gives risk and performance analytics (CAPM, Sharpe, Sortino, M², Black-Litterman, portfolio risk and attribution) as a Windows app, a browser page or a CLI.
+
 Scores a sell-side equity research report (PDF, DOCX, HTML, XML, JSON, TXT), then lists what to improve, ranked by score impact. There are two ways to judge a report:
 
 - `--mode full` (data-verified): checks every figure against SEC filings and vendor data, then judges the analysis.

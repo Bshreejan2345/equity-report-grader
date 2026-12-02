@@ -1,0 +1,10 @@
+# Portfolio Lab (portfolio_lab/). The equity grader keeps using requirements.txt.
+numpy>=2.0
+pandas>=2.2
+scipy>=1.12
+requests
+fastapi>=0.110
+uvicorn[standard]
+pywebview>=5.0      # Windows app window (uses the WebView2 runtime built into Windows 11)
+keyring             # stores vendor API keys in Windows Credential Manager
+pytest
