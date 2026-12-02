@@ -22,7 +22,10 @@ $py = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
 & $py make_dummy_report.py                                   # builds the dummy reports in reports/
 & $py -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --ticker AAPL --knowledge-date 2024-11-18 --out output/run1
 & $py -m equity_grader.pipeline --agents-doc                 # regenerates AGENTS.md from the code
+& $py -m pytest -v                                           # tests: scoring invariants, extraction, AAPL regression
 ```
+
+The tests in `tests/` check that score caps and red-team rescoring hold, that fix-list uplifts never add up to more than the points lost, that each defect is deducted by one agent only, and that the corrected dummy report beats the flawed one. Full-mode tests use the SEC cache in `cache/` and are skipped when it is missing.
 
 ### Claude grader panel (optional)
 
@@ -34,7 +37,7 @@ There are three ways to add the two Claude graders (portfolio manager and editor
 | Claude subscription via the CLI | `--llm --llm-backend cli` | Your Claude plan. Run `claude /login` once in a terminal first; set `CLAUDE_CLI` if `claude` is not on PATH |
 | Import grades made elsewhere | `--panel-file <folder>` | No model calls. The folder holds `panel_pm.json` / `panel_editor.json`, produced from the run's `panel_brief.json` (e.g. by Claude Code subagents) |
 
-Every run writes `panel_brief.json`, which holds the inputs the graders receive. Any grader score whose evidence quote is not found word for word in the report is discarded. If no panel runs, the scorecard says so and uses rule-based scores only.
+Every run writes `panel_brief.json`, which holds the inputs the graders receive. Any grader score whose evidence quote is not found in the report (ignoring spacing, curly quotes, dashes and punctuation; at least 85% overlap) is discarded. If one grader fails, the other still counts. If no panel runs, the scorecard says so and uses rule-based scores only.
 
 ## Outputs (per run)
 

@@ -175,12 +175,31 @@ class ImprovementAgent(Agent):
             by_dim[d] = res["findings"]
         items = []
         cap_extra = {"accuracy": max(0.0, ver.get("score_uncapped", 0) - ver.get("score", 0))} if ver else {}
+        panel = bb.get("llm_panel", {})
+        llm_findings = []
         for d, fs in by_dim.items():
+            if W.get(d, 0) <= 0:  # informational only in this mode (e.g. structure in full mode): no fix items
+                continue
             fs = [f for f in fs if f.deduction > 0]
             extra = cap_extra.get(d, 0.0)
             crit = [f for f in fs if f.severity == "critical"]
             tot = sum(f.deduction for f in fs)
             lost = 100 - dims.get(d, 100) - extra   # points lost to the findings themselves
+            bl = sc.get("blended", {}).get(d)
+            if bl:  # 50/50 blend: rule findings own the rule half; the LLM panel owns the LLM half
+                lost = max(0.0, 0.5 * (100 - bl["rule_based"])) if tot else 0.0
+                llm_lost = max(0.0, 0.5 * (100 - bl["llm"]))
+                if llm_lost > 0:
+                    issue = panel.get("issues", {}).get(d) or f"LLM panel marked {d} at {bl['llm']:.0f}/100"
+                    f = Finding(agent="LLMGraderPanelAgent", dimension=d, severity="minor" if llm_lost < 10 else "major",
+                                message=f"LLM panel ({d}): {issue}", evidence=panel.get("quotes", {}).get(d, ""),
+                                location="LLM grader panel", deduction=round(2 * llm_lost, 2),
+                                fix=panel.get("fixes", {}).get(d) or f"Address the panel's {d} comments.")
+                    llm_findings.append((d, f))
+                    uplift = llm_lost * W.get(d, 0) / 100
+                    items.append({"priority": "P1" if uplift >= 1.5 else "P2" if uplift >= 0.5 else "P3", "dimension": d,
+                                  "uplift": round(uplift, 2), "effort": EFFORT.get(d, "medium"), "issue": f.message,
+                                  "where": f.location, "fix": f.fix, "evidence": f.evidence, "severity": f.severity})
             for f in fs:
                 uplift = (f.deduction / tot) * lost * W.get(d, 0) / 100 if tot else 0
                 if f in crit and extra:  # a score cap is lifted only by fixing the critical finding(s)
@@ -213,5 +232,6 @@ class ImprovementAgent(Agent):
                 "potential_grade": grade(potential), "quick_wins": quick, "strengths": strengths,
                 "pipeline_questions": pipeline, "llm_ideas": llm_ideas}
         bb["improvements"] = plan
+        bb["llm_findings"] = llm_findings  # synthetic panel findings, so DiagnosisAgent can attribute the LLM half
         self.log("plan", items=len(items), p1_uplift=plan["p1_uplift"], potential=plan["potential_after_p1"])
         return plan

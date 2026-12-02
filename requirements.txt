@@ -3,3 +3,4 @@ pdfplumber
 python-docx
 reportlab
 anthropic
+pytest  # tests only: python -m pytest -v

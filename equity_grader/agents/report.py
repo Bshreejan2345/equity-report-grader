@@ -26,6 +26,16 @@ DOWN_WORDS = r"(declin\w*|fell|fall|falls|decreas\w*|down|contract\w*|lower|shra
 HYPO_RE = re.compile(r"\b(could|would|might|if|up to|bull case|bear case)\b", re.I)
 ADJ_RE = re.compile(r"\b(adjusted|excluding|ex-\w+|underlying|core|pro forma|non-gaap)\b", re.I)
 BASE_PREP_RE = re.compile(r"\b(on|vs\.?|versus|from|than|over|against)\s*$", re.I)
+CLAUSE_SPLIT_RE = re.compile(r"[;:]|\s[-–—]\s|\b(?:but|while|whereas|although|though)\b", re.I)
+
+
+def is_hypothetical_at(sent: str, pos: int) -> bool:
+    """Is the number at `pos` inside a hypothetical clause ('could cut EPS by $0.25')? Checked on the clause that
+    holds the number, not the whole sentence, so 'Revenue was $391bn; a bear case could cut it to $350bn' keeps $391bn."""
+    starts = [m.end() for m in CLAUSE_SPLIT_RE.finditer(sent) if m.end() <= pos]
+    ends = [m.start() for m in CLAUSE_SPLIT_RE.finditer(sent) if m.start() > pos]
+    lo, hi = (max(starts) if starts else 0), (min(ends) if ends else len(sent))
+    return bool(HYPO_RE.search(sent[lo:hi]))
 
 
 def _fy(yy: str) -> int:
@@ -259,7 +269,6 @@ class ClaimExtractorAgent(Agent):
             self._valuation(text, b["loc"], val)
             prev = (None, "")  # period carried from the previous sentence in this block
             for sent in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text):
-                hypo = bool(HYPO_RE.search(sent))
                 periods = [(m.start(), m.end(), _fy(m.group(1) or m.group(3)), (m.group(2) or "").upper(),
                             bool(BASE_PREP_RE.search(sent[max(0, m.start() - 10):m.start()])))
                            for m in TEXT_PERIOD_RE.finditer(sent)]
@@ -283,10 +292,14 @@ class ClaimExtractorAgent(Agent):
                     if before:
                         p = max(before, key=lambda x: x[1])
                         return p[2], p[3]
-                    if prev[0]:
-                        return prev
-                    after = [p for p in periods if p[0] >= end and not p[4]]
-                    return (after[0][2], after[0][3]) if after else (None, "")
+                    # a later period in this sentence binds unless a comparison or a new clause sits in between
+                    # ("$33.4bn, lifting DSO to 31 days from 26 days in FY22": FY22 belongs to the DSO comparison)
+                    after = [p for p in periods if p[0] >= end and not p[4]
+                             and not re.search(r"\b(from|vs\.?|versus|than|compared|against|over|while|whereas|but)\b|;",
+                                               sent[end:p[0]], re.I)]
+                    if after:
+                        return after[0][2], after[0][3]
+                    return prev if prev[0] else (None, "")  # ... then the period carried from the previous one
 
                 def basis_of(alias, start):
                     local = sent[max(0, (alias[0] if alias else start) - 30):start]
@@ -300,41 +313,45 @@ class ClaimExtractorAgent(Agent):
                                    "kind": "text", "period_given": fy is not None, "unit_given": unit_given, "precision": prec,
                                    "basis": basis_of(alias, m.start()), "sentence": sent[:220]})
 
-                if not hypo:  # hypotheticals ("could cut EPS by $0.25") are not claims of fact
-                    for m in MONEY_RE.finditer(sent):
-                        al = metric_near(m.start())
-                        v = _num(m.group(1))
-                        mult = {"trillion": 1e6, "tn": 1e6, "billion": 1e3, "bn": 1e3, "b": 1e3, "million": 1, "mn": 1, "m": 1}.get((m.group(2) or "").lower())
-                        if al is None or v is None:
-                            continue
-                        unit = METRICS[al[2]]["unit"]
-                        if unit == "USD_m":
-                            if mult is None:
-                                continue  # "$225" next to revenue is not a revenue figure
-                            add(al[2], v * mult, m, 0.5 * 10 ** (-_decimals(m.group(1))) * mult, alias=al)
-                        elif unit == "USD" and mult is None:  # "$10.2bn" is never a per-share figure
-                            add(al[2], v, m, 0.5 * 10 ** (-_decimals(m.group(1))), alias=al)
-                    for m in PCT_RE.finditer(sent):
-                        pre = sent[max(0, m.start() - 30):m.start()].lower()
-                        al = metric_near(m.start())
-                        v = _num(m.group(0))
-                        if al is None or v is None:
-                            continue
-                        prec = 0.5 * 10 ** (-_decimals(m.group(1))) / 100
-                        direction = "up" if re.search(UP_WORDS, pre) else "down" if re.search(DOWN_WORDS, pre) else None
-                        if direction and al[2] in ("revenue", "eps_diluted"):
-                            add("revenue_growth" if al[2] == "revenue" else "eps_growth", v if direction == "up" else -v, m, prec, alias=al)
-                        elif METRICS[al[2]]["unit"] == "ratio":
-                            add(al[2], v, m, prec, alias=al)
-                    # bare large numbers with a metric but no unit/currency -> unlabeled
-                    for m in re.finditer(r"(?<![\$\d.,])(\d{1,3}(?:,\d{3})+)(?![\d%]|\s?(?:bn|billion|m\b|million))", sent):
-                        al = metric_near(m.start())
-                        if al:
-                            fy, _ = period_for(m.start(), m.end())
-                            unlabeled.append({"metric": al[2], "fy": fy, "raw": m.group(0), "loc": b["loc"], "sentence": sent[:200]})
-                            add(al[2], _num(m.group(1)), m, 0.5, unit_given=False, alias=al)
+                # hypotheticals ("could cut EPS by $0.25") are not claims of fact: checked per clause, not per sentence
+                for m in MONEY_RE.finditer(sent):
+                    if is_hypothetical_at(sent, m.start()):
+                        continue
+                    al = metric_near(m.start())
+                    v = _num(m.group(1))
+                    mult = {"trillion": 1e6, "tn": 1e6, "billion": 1e3, "bn": 1e3, "b": 1e3, "million": 1, "mn": 1, "m": 1}.get((m.group(2) or "").lower())
+                    if al is None or v is None:
+                        continue
+                    unit = METRICS[al[2]]["unit"]
+                    if unit == "USD_m":
+                        if mult is None:
+                            continue  # "$225" next to revenue is not a revenue figure
+                        add(al[2], v * mult, m, 0.5 * 10 ** (-_decimals(m.group(1))) * mult, alias=al)
+                    elif unit == "USD" and mult is None:  # "$10.2bn" is never a per-share figure
+                        add(al[2], v, m, 0.5 * 10 ** (-_decimals(m.group(1))), alias=al)
+                for m in PCT_RE.finditer(sent):
+                    if is_hypothetical_at(sent, m.start()):
+                        continue
+                    pre = sent[max(0, m.start() - 30):m.start()].lower()
+                    al = metric_near(m.start())
+                    v = _num(m.group(0))
+                    if al is None or v is None:
+                        continue
+                    prec = 0.5 * 10 ** (-_decimals(m.group(1))) / 100
+                    direction = "up" if re.search(UP_WORDS, pre) else "down" if re.search(DOWN_WORDS, pre) else None
+                    if direction and al[2] in ("revenue", "eps_diluted"):
+                        add("revenue_growth" if al[2] == "revenue" else "eps_growth", v if direction == "up" else -v, m, prec, alias=al)
+                    elif METRICS[al[2]]["unit"] == "ratio":
+                        add(al[2], v, m, prec, alias=al)
+                # bare large numbers with a metric but no unit/currency -> unlabeled
+                for m in re.finditer(r"(?<![\$\d.,])(\d{1,3}(?:,\d{3})+)(?![\d%]|\s?(?:bn|billion|m\b|million))", sent):
+                    al = metric_near(m.start())
+                    if al and not is_hypothetical_at(sent, m.start()):
+                        fy, _ = period_for(m.start(), m.end())
+                        unlabeled.append({"metric": al[2], "fy": fy, "raw": m.group(0), "loc": b["loc"], "sentence": sent[:200]})
+                        add(al[2], _num(m.group(1)), m, 0.5, unit_given=False, alias=al)
                 # direction statements without numbers (for logic checks)
-                for a_start, a_end, met in ([] if hypo else alias_pos):
+                for a_start, a_end, met in [a for a in alias_pos if not is_hypothetical_at(sent, a[0])]:
                     tail = sent[a_end:a_end + 40].lower()
                     d = "up" if re.match(r"\s*(\w+\s){0,2}" + UP_WORDS, tail) else "down" if re.match(r"\s*(\w+\s){0,2}" + DOWN_WORDS, tail) else None
                     if d:
@@ -493,18 +510,8 @@ class VerifierAgent(Agent):
             rows.append({"metric": "implied_upside", "fy": None, "value": stated, "raw": vp["upside"]["raw"], "loc": vp["upside"]["loc"],
                          "kind": "text", "benchmark": implied, "grade": grade,
                          "note": f"target {vp['price_target']['value']} / price {vp['current_price']['value']} - 1 = {implied:.1%}", "materiality": 3})
-        num = sum(r["materiality"] * self.PENALTY[r["grade"]] for r in rows)
+        score, uncapped, caps = self.score_rows(rows)
         den = sum(r["materiality"] for r in rows) or 1
-        score = 100 * (1 - num / den)
-        uncapped = score
-        caps = []
-        unverifiable = sum(r["grade"] == "unverifiable" for r in rows) / max(len(rows), 1)
-        if unverifiable > 0.2:
-            score, caps = min(score, 70), caps + ["unverifiable share > 20%: cap 70"]
-        if any(r["grade"] == "material" and r["materiality"] >= 3 for r in rows):
-            score, caps = min(score, 50) if any(r["metric"] in ("implied_upside", "eps_diluted") and r["grade"] == "material" for r in rows) else score, caps
-            if score <= 50:
-                caps.append("material error in EPS / valuation input: cap 50")
         for r in rows:
             if r["grade"] in ("correct",):
                 continue
@@ -523,6 +530,26 @@ class VerifierAgent(Agent):
         self.ctx.bb["verification"] = out
         self.log("verified", claims=len(rows), score=out["score"], grades={g: sum(r["grade"] == g for r in rows) for g in self.PENALTY})
         return out
+
+    @classmethod
+    def score_rows(cls, rows: list[dict], weight=None) -> tuple[float, float, list[str]]:
+        """Materiality-weighted accuracy score plus caps. `weight(row)` scales a row's penalty (RedTeam halves
+        rows whose benchmark is UNRESOLVED); returns (score, uncapped score, caps applied)."""
+        weight = weight or (lambda r: 1.0)
+        num = sum(r["materiality"] * cls.PENALTY[r["grade"]] * weight(r) for r in rows)
+        den = sum(r["materiality"] for r in rows) or 1
+        score = uncapped = 100 * (1 - num / den)
+        caps = []
+        unverifiable = sum(r["grade"] == "unverifiable" for r in rows) / max(len(rows), 1)
+        if unverifiable > 0.2 and score > 70:
+            score = 70.0
+            caps.append("unverifiable share > 20%: cap 70")
+        has_eps_val_error = any(r["grade"] == "material" and r["materiality"] >= 3
+                                and r["metric"] in ("implied_upside", "eps_diluted") for r in rows)
+        if has_eps_val_error and score > 50:
+            score = 50.0
+            caps.append("material error in EPS / valuation input: cap 50")
+        return score, uncapped, caps
 
     @staticmethod
     def _fmt(metric, v):

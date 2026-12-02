@@ -192,12 +192,15 @@ class DiagnosisAgent(Agent):
     # ---------------------------------------------------------------------------------- inputs
     def _all_findings(self) -> list[tuple[str, Finding]]:
         bb = self.ctx.bb
+        W = bb.get("weights", {})
         out = [("clarity", f) for f in bb["clarity"]["findings"]]
         if bb.get("verification"):
             out += [("accuracy", f) for f in bb["verification"]["findings"]]
         for d, r in bb["a4"].items():
             out += [(d, f) for f in r["findings"]]
-        return [(d, f) for d, f in out if f.deduction > 0]
+        out += bb.get("llm_findings", [])
+        # weight-0 dimensions (e.g. structure in full mode) are informational: they cost no points, so no root cause
+        return [(d, f) for d, f in out if f.deduction > 0 and (not W or W.get(d, 0) > 0)]
 
     def _thesis(self) -> dict:
         doc = self.ctx.bb["document"]

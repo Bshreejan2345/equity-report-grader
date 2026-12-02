@@ -33,6 +33,37 @@ COMMON_ACR = {"EPS", "FCF", "EBITDA", "EBIT", "GAAP", "USD", "FY", "AI", "CEO", 
 DISCLOSURE_HEAD = r"disclosure|certification|rating definitions|important|disclaimer|distribution of ratings"
 
 
+_QUOTE_MAP = str.maketrans({"‘": "'", "’": "'", "‚": "'", "‛": "'", "“": '"', "”": '"',
+                            "„": '"', "–": "-", "—": "-", "−": "-", " ": " ", "ﬁ": "fi",
+                            "ﬂ": "fl", "ﬀ": "ff", "ﬃ": "ffi", "ﬄ": "ffl", "…": "..."})
+
+
+def _norm_quote(s: str) -> str:
+    s = (s or "").translate(_QUOTE_MAP).lower()
+    s = re.sub(r"[^\w%$.\s-]", " ", s)          # drop quote marks / brackets / commas
+    s = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", s)     # keep decimal points only
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _quote_in_text(quote: str, raw_text: str, min_ratio: float = 0.85) -> bool:
+    """Is a grader's evidence quote really in the report? Tolerates whitespace, curly quotes/dashes, ligatures and
+    punctuation differences: exact substring after normalising, else >=85% SequenceMatcher overlap with a window."""
+    from difflib import SequenceMatcher
+    q, t = _norm_quote(quote), _norm_quote(raw_text)
+    if len(q) < 12:
+        return False
+    if q in t:
+        return True
+    sm = SequenceMatcher(None, t, q, autojunk=False)
+    m = sm.find_longest_match(0, len(t), 0, len(q))
+    if m.size < 8:
+        return False
+    start = max(0, m.a - m.b - 20)
+    window = t[start:start + len(q) + 40]
+    sm = SequenceMatcher(None, window, q, autojunk=False)
+    return sum(b.size for b in sm.get_matching_blocks()) / len(q) >= min_ratio
+
+
 def sections(doc: dict) -> list[tuple[str, list[dict]]]:
     out: list[tuple[str, list[dict]]] = [("_front", [])]
     for b in doc["blocks"]:
@@ -407,11 +438,12 @@ class ArgumentLogicAgent(A4Agent):
                                           message=f"Attributes the FY{fy} {m} decline to '{d['cause'][:60]}', but the filing shows a one-time tax charge "
                                                   f"of ${adj.get('one_off_amount_m', 0):,.0f}m; ex-charge EPS was ${adj.get('eps_ex_one_off', 0):.2f}",
                                           fix="Attribute the decline to the one-off charge and show EPS ex-charge."))
-        # presentation-only mode: arguments that contradict the report's OWN tables
+        # presentation-only mode: arguments that contradict the report's OWN tables. Single owner: the deduction
+        # belongs to InternalConsistencyAgent (clarity); this is an info cross-reference only.
         if self.ctx.config.get("mode") == "semantic":
             conf = [x for x in self.ctx.bb.get("consistency_findings", []) if "quoted as" in x.message or "own table" in x.message]
             if conf:
-                f.append(self.finding(dimension=self.DIMENSION, severity="major", deduction=min(20, 5 * len(conf)),
+                f.append(self.finding(dimension=self.DIMENSION, severity="info", deduction=0,
                                       location=conf[0].location, evidence="; ".join(x.message for x in conf[:3])[:200],
                                       message=f"{len(conf)} argument(s) cite figures that contradict the report's own tables",
                                       fix="Make every narrative figure match the tables before building the argument on it."))
@@ -545,7 +577,8 @@ class ToneObjectivityAgent(A4Agent):
     OUTPUTS = ["tone score", "net-tone metric", "findings"]
     CROSS_CHECKS = ["Promotional/absolute lexicon hits (10 pts each)", "Rhetoric without analysis ('underscores', 'deserves a premium')",
                     "Headline states a forecast as fact", "Forecasts stated with certainty ('will drive') instead of 'we expect'",
-                    "Counter-arguments present (however/but/bear case)", "Net tone sign consistent with rating",
+                    "Counter-arguments present (however/but/bear case); skipped when RiskBalanceAgent already charged one-sidedness",
+                    "Net tone sign consistent with rating",
                     "Upbeat tone while headline EPS fell must acknowledge the decline"]
     RHETORIC = ["underscores", "deserves a premium", "franchise", "game-changer", "best-in-class", "dominant", "massive",
                 "incredible", "unmatched", "second to none", "powerhouse", "juggernaut"]
@@ -584,9 +617,11 @@ class ToneObjectivityAgent(A4Agent):
                                   message=f"{len(certain)} forecast statement(s) written as certainty ('will ...')",
                                   evidence=certain[0][0][:160], fix="Frame forecasts as expectations with conditions ('we expect ... if ...')."))
         counter = sum(1 for s, _, _ in sents if re.search(r"\b(however|but|although|while|bear case|downside|risk)\b", s, re.I))
-        balanced = re.search(r"bear case|downside (case|scenario)", body) and \
-            self.ctx.bb.get("a4", {}).get("risk", {}).get("risk_items", 0) >= 3
-        if sents and counter / len(sents) < 0.10 and not balanced:
+        risk = self.ctx.bb.get("a4", {}).get("risk", {})
+        balanced = re.search(r"bear case|downside (case|scenario)", body) and risk.get("risk_items", 0) >= 3
+        # single owner: if RiskBalanceAgent already deducted for low cautionary coverage, don't charge again
+        risk_owns = any("one-sided" in x.message.lower() for x in risk.get("findings", []))
+        if sents and counter / len(sents) < 0.10 and not balanced and not risk_owns:
             f.append(self.finding(dimension=self.DIMENSION, severity="major", deduction=15, location="report",
                                   evidence=f"{counter} of {len(sents)} narrative sentences carry a counterpoint",
                                   message="One-sided: almost no counter-arguments or conditions that would invalidate the thesis",
@@ -615,7 +650,8 @@ class WritingClarityAgent(A4Agent):
     INPUTS = ["document"]
     OUTPUTS = ["writing score", "findings with exact locations"]
     CROSS_CHECKS = ["Flesch reading ease and sentence length", "Repeated words / its-it's / common misspellings (6 pts each)",
-                    "Narrative vs table figure drift", "Number formatting (units, decimals)", "Paragraph fragmentation",
+                    "Narrative vs table drift: info cross-reference only (deducted once, under clarity)",
+                    "Paragraph fragmentation",
                     "Chronological order of periods", "Prose arithmetic foots", "Table captions sit above their tables",
                     "Rating, target and price on page 1", "Undefined acronyms"]
 
@@ -656,16 +692,12 @@ class WritingClarityAgent(A4Agent):
                                   fix="Run a copy-edit pass before publishing."))
         bb = self.ctx.bb
         conf = [x for x in bb.get("consistency_findings", []) if "quoted as" in x.message or "own table" in x.message]
-        if conf:
-            f.append(self.finding(dimension=self.DIMENSION, severity="major", deduction=min(12, 3 * len(conf)), location=conf[0].location,
-                                  message=f"{len(conf)} figure(s) differ between narrative and tables", evidence=conf[0].message[:160],
+        if conf:  # single owner: InternalConsistencyAgent (clarity) deducts; info cross-reference here
+            f.append(self.finding(dimension=self.DIMENSION, severity="info", deduction=0, location=conf[0].location,
+                                  message=f"{len(conf)} figure(s) differ between narrative and tables (scored under clarity)",
+                                  evidence=conf[0].message[:160],
                                   fix="Generate narrative numbers from the model/table so they cannot drift."))
-        fmt = len(bb.get("unlabeled_numbers", [])) + sum(1 for x in bb.get("clarity", {}).get("findings", []) if "decimals" in x.message)
-        if fmt:
-            f.append(self.finding(dimension=self.DIMENSION, severity="minor", deduction=min(12, 4 * fmt), location="report",
-                                  evidence="; ".join(u["raw"] for u in bb.get("unlabeled_numbers", [])[:3]) or "inconsistent decimals",
-                                  message=f"{fmt} number-formatting issue(s) (missing units, inconsistent decimals)",
-                                  fix="One number style throughout: units, currency and decimals on every figure."))
+        # unlabeled numbers and inconsistent decimals are owned by ClarityAgent: no deduction here
         # fragmented narrative: thesis paragraphs that are one or two short sentences
         narr = [b for h, bl in sections(doc) if h != "_front" and not re.search(DISCLOSURE_HEAD + r"|risk|rating", h, re.I)
                 for b in bl if b["type"] == "text" and not re.match(r"\s*(table|source|figure)\b", b["text"], re.I)]
@@ -738,6 +770,7 @@ class ComplianceAgent(A4Agent):
     INPUTS = ["document"]
     OUTPUTS = ["compliance score", "missing items"]
     CROSS_CHECKS = ["Checklist driven (FINRA 2241 / MiFID II style items); presence only, not legal sign-off",
+                    "A missing pricing date is charged once, by ClarityAgent",
                     "10 items: certification, rating definitions, conflicts, price date, distribution, disclaimer, "
                     "named analyst, IB/compensation, price/rating history, risks-to-target statement"]
 
@@ -757,7 +790,12 @@ class ComplianceAgent(A4Agent):
             ("valuation-method and risks-to-target statement", r"risks? to (the |our )?(price target|rating)|valuation method", 5),
         ]
         raw = self.text()
+        # single owner: a missing pricing date is deducted by ClarityAgent; don't charge for it twice
+        clarity_owns_price_date = any("without a pricing date" in x.message
+                                      for x in self.ctx.bb.get("clarity", {}).get("findings", []))
         for name, pat, ded in items:
+            if name == "price date" and clarity_owns_price_date:
+                continue
             if not re.search(pat, low if name != "named analyst / contact" else raw, re.S):
                 f.append(self.finding(dimension=self.DIMENSION, severity="major" if ded >= 15 else "minor", deduction=ded,
                                       location="disclosures", evidence="not found in disclosures", message=f"Missing: {name}",
@@ -837,22 +875,22 @@ class LLMGraderPanelAgent(A4Agent):
             self.ctx.bb["llm_panel"] = {"enabled": False, "reason": llm.error or "disabled"}
             return self.ctx.bb["llm_panel"]
         runs = {}
-        norm_text = re.sub(r"\s+", " ", self.text())
         for key, sysmsg in personas.items():
             res = external.get(key) if external else llm.json_call(sysmsg, f"{rubric}\n\n{ctx}\nREPORT:\n{self.text()}", schema)
-            if res is None:
-                break
+            if res is None:  # one persona failing must not drop the other
+                self.log("persona_failed", persona=key, error=llm.error)
+                continue
             valid = {}
-            for d in res["dimensions"]:
-                q = re.sub(r"\s+", " ", d["evidence_quote"]).strip()
-                if q and q[:60] in norm_text:
+            for d in res.get("dimensions", []):
+                if _quote_in_text(d.get("evidence_quote", ""), self.text()):
                     valid[d["name"]] = d
                 else:
                     self.log("quote_rejected", persona=key, dimension=d["name"])
             runs[key] = valid
         panel = {"enabled": bool(runs), "scores": {}, "improvements": [], "error": llm.error, "raw": {},
                  "source": f"panel file {os.path.basename(llm.panel_file)}" if external else f"{llm.backend}:{llm.MODEL}/{llm.effort}",
-                 "needs_adjudication": [], "rejected_quotes": sum(len(self.DIMS) - len(v) for v in runs.values())}
+                 "needs_adjudication": [], "rejected_quotes": sum(len(self.DIMS) - len(v) for v in runs.values()),
+                 "issues": {}, "quotes": {}}
         for dim in self.DIMS:
             vals = [r[dim]["score"] for r in runs.values() if dim in r]
             panel["raw"][dim] = {k: r[dim]["score"] for k, r in runs.items() if dim in r}
@@ -873,6 +911,12 @@ class LLMGraderPanelAgent(A4Agent):
             for r in runs.values():
                 if dim in r:
                     panel["improvements"] += [(dim, i) for i in r[dim]["improvements"][:2]]
+            graded = sorted((r[dim] for r in runs.values() if dim in r), key=lambda x: x["score"])  # harshest grader first
+            if graded:
+                panel["issues"][dim] = next((i for g in graded for i in g.get("issues", []) if i), "")
+                panel["quotes"][dim] = graded[0].get("evidence_quote", "")
+                fix = next((i for g in graded for i in g.get("improvements", []) if i), "")
+                panel.setdefault("fixes", {})[dim] = fix
         self.ctx.bb["llm_panel"] = panel
         self.log("panel", scores=panel["scores"], error=llm.error)
         return panel
@@ -893,13 +937,22 @@ class RedTeamAgent(Agent):
     def run(self) -> list[str]:
         notes = []
         bb = self.ctx.bb
-        for f in bb.get("verification", {}).get("findings", []):
+        ver = bb.get("verification", {})
+        halved = False
+        for f in ver.get("findings", []):
             st = f.message
             for (m, fy), g in bb["golden_record"].items():
                 if g["status"] == "UNRESOLVED" and st.startswith(f"{m} FY{fy}:"):
                     f.deduction = round(f.deduction / 2, 2)
                     f.message += " [PROVISIONAL: benchmark unresolved between sources]"
                     notes.append(f"Halved deduction on {m} FY{fy}: benchmark is UNRESOLVED")
+                    halved = True
+        if halved and ver.get("rows"):  # the score must follow the halved deductions (and caps re-applied)
+            from .report import VerifierAgent
+            score, uncapped, caps = VerifierAgent.score_rows(
+                ver["rows"], lambda r: 0.5 if r.get("benchmark_status") == "UNRESOLVED" else 1.0)
+            ver["score"], ver["score_uncapped"], ver["caps"] = round(score, 1), round(uncapped, 1), caps
+            notes.append(f"Accuracy score recomputed after halving: {ver['score']}")
         for dim, res in bb.get("a4", {}).items():
             keep = []
             for f in res["findings"]:

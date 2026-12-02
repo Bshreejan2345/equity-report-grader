@@ -3,7 +3,7 @@
 - **Report:** `dummy_AAPL_initiation.pdf`  
 - **Mode:** presentation-only exam
 
-Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main problem: narrative figures do not match the numbers (6 issue(s), about 8.8 points). Next: data presentation and copy-editing (8.6); one-sided: risks and the bear case are missing (7.8). Most serious single error: DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 (p2). The argument first breaks at link 4, Evidence -> numbers: 4 argument(s) cite figures that contradict the report's own tables (p1 vs p1). Everything after it inherits the problem, and 4 later link(s) are also weak or broken. Fixing the top 3 cause(s) is worth about +25.2, taking the report to about 79 (Merit).
+Score 61.6 / 100 (Pass). The report's call is Buy with a $260 target. The main problem: data presentation and copy-editing (8 issue(s), about 7.4 points). Next: one-sided: risks and the bear case are missing (7.3); the valuation does not support the price target (5.8). Most serious single error: DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 (p2). The argument first breaks at link 4, Evidence -> numbers: revenue FY2023 quoted as Revenue | 383,285 and $385.3bn (p1 vs p1). Everything after it inherits the problem, and 4 later link(s) are also weak or broken. Fixing the top 3 cause(s) is worth about +20.5, taking the report to about 82 (Merit).
 
 **Thesis as written:** "We initiate coverage of Apple with a Buy rating and a price target of $260."
 
@@ -11,13 +11,13 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 
 | # | Root cause | Points lost | Issues | Where | Checked against | How to fix |
 |---|---|---:|---:|---|---|---|
-| 1 | Narrative figures do not match the numbers | 8.8 | 6 | p1 vs p1 | the report's own table vs its text (p1 vs p1); report text (WritingClarityAgent rules) | Make these corrections: p1: '$385.3bn' should match the table (383,285) for revenue FY2023; p1: '4%' should match the table (2.0%) for revenue_growth FY2024; p1: '32.9%' should match the table (31.5%) for operating_margin FY2024; p1: '$118.3bn' should match the table (108,807) for fcf FY2024. Generate every narrative number from the model or the summary table (one source of truth). |
-| 2 | Data presentation and copy-editing | 8.6 | 9 | p1, p2, report | report text (WritingClarityAgent rules); report text (ClarityAgent rules) | Define every non-GAAP metric and reconcile it to GAAP. Give every figure a unit, currency and period, and every table a source line. |
-| 3 | One-sided: risks and the bear case are missing | 7.8 | 8 | report, risk section | report text (RiskBalanceAgent rules); report text (ToneObjectivityAgent rules) | List 3-5 specific risks, each with its EPS or price-target impact. Add a bear case with its value and probability, including failure of the core thesis driver. |
-| 4 | The valuation does not support the price target | 5.8 | 5 | p1, p2, valuation | the report's own valuation inputs, recomputed | Make these corrections: p1: upside '18.0%' should be 15.6% (target $260 / price $225.00 - 1). Rebuild the equity bridge: PV(FCF) + PV(terminal value) = EV, then (EV + net cash) / diluted shares = target. |
-| 5 | Structure and flow | 4.8 | 4 | body, key takeaways, p1 | report text (StructureFlowAgent rules); report text (WritingClarityAgent rules) | Lead with rating, target and the one-line reason; then thesis, financials, valuation, risks, disclosures. Develop each key takeaway in the body and link paragraphs with transitions. |
-| 6 | Opinions are asserted without evidence | 4.0 | 3 | p1 | report text (ArgumentLogicAgent rules); report text (ToneObjectivityAgent rules) | Attach a number, source or data point to each opinion, or cut it. Cite a source for every statistic and superlative. |
-| 7 | Forecasts are not anchored to the company's history | 3.7 | 5 | p1, report | the report's own historical (A) columns vs its estimate (E) columns | Show the base rate (3-year growth and peak margins) next to each forecast. Bridge every step-change: units x price by segment, mix and cost drivers for margins. |
+| 1 | Data presentation and copy-editing | 7.4 | 8 | p1, p2, report | report text (WritingClarityAgent rules); report text (ClarityAgent rules) | Define every non-GAAP metric and reconcile it to GAAP. Give every figure a unit, currency and period, and every table a source line. |
+| 2 | One-sided: risks and the bear case are missing | 7.3 | 7 | report, risk section | report text (RiskBalanceAgent rules) | List 3-5 specific risks, each with its EPS or price-target impact. Add a bear case with its value and probability, including failure of the core thesis driver. |
+| 3 | The valuation does not support the price target | 5.8 | 5 | p1, p2, valuation | the report's own valuation inputs, recomputed | Make these corrections: p1: upside '18.0%' should be 15.6% (target $260 / price $225.00 - 1). Rebuild the equity bridge: PV(FCF) + PV(terminal value) = EV, then (EV + net cash) / diluted shares = target. |
+| 4 | Structure and flow | 4.8 | 4 | body, key takeaways, p1 | report text (StructureFlowAgent rules); report text (WritingClarityAgent rules) | Lead with rating, target and the one-line reason; then thesis, financials, valuation, risks, disclosures. Develop each key takeaway in the body and link paragraphs with transitions. |
+| 5 | Opinions are asserted without evidence | 4.0 | 3 | p1 | report text (ArgumentLogicAgent rules); report text (ToneObjectivityAgent rules) | Attach a number, source or data point to each opinion, or cut it. Cite a source for every statistic and superlative. |
+| 6 | Forecasts are not anchored to the company's history | 3.7 | 5 | p1, report | the report's own historical (A) columns vs its estimate (E) columns | Show the base rate (3-year growth and peak margins) next to each forecast. Bridge every step-change: units x price by segment, mix and cost drivers for margins. |
+| 7 | Narrative figures do not match the numbers | 3.0 | 4 | p1 vs p1 | the report's own table vs its text (p1 vs p1) | Make these corrections: p1: '$385.3bn' should match the table (383,285) for revenue FY2023; p1: '4%' should match the table (2.0%) for revenue_growth FY2024; p1: '32.9%' should match the table (31.5%) for operating_margin FY2024; p1: '$118.3bn' should match the table (108,807) for fcf FY2024. Generate every narrative number from the model or the summary table (one source of truth). |
 | 8 | Required disclosures are missing | 1.4 | 7 | disclosures | report text (ComplianceAgent rules) | Add the missing disclosure sections from the compliance checklist. |
 | 9 | Promotional tone | 1.0 | 3 | p1, title | report text (ToneObjectivityAgent rules) | Replace absolutes ('no-brainer', 'will') with conditional, evidence-backed wording ('we expect ... if ...'). |
 
@@ -28,37 +28,17 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 | 1 | Headline and thesis | WEAK | Headline states a forecast/opinion as fact | title |
 | 2 | Thesis -> supporting points | WEAK | Choppy narrative: paragraphs read as disconnected one-liners | p1 |
 | 3 | Points -> evidence | WEAK | Rhetoric in place of analysis: underscores, deserves a premium, franchise | p1 |
-| 4 | Evidence -> numbers | **BREAKS** | 4 argument(s) cite figures that contradict the report's own tables | p1 vs p1 |
+| 4 | Evidence -> numbers | **BREAKS** | revenue FY2023 quoted as Revenue \| 383,285 and $385.3bn | p1 vs p1 |
 | 5 | Numbers -> forecast | **BREAKS** | Gross margin FY2025E 48.5% exceeds historical peak 46.2% by 2.3% | p1 |
 | 6 | Forecast -> valuation | **BREAKS** | DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 | p2 |
 | 7 | Valuation -> target, upside, rating | **BREAKS** | Stated upside 18.0% but target $260 / price $225.00 - 1 = 15.6% | p1 |
 | 8 | Counter-case | **BREAKS** | Risk section lists only 1 risk(s) in 5 words | risk section |
 
-**First break: link 4 (Evidence -> numbers).** 4 argument(s) cite figures that contradict the report's own tables _Quote:_ "revenue FY2023 quoted as Revenue | 383,285 and $385.3bn; revenue_growth FY2024 quoted as Revenue growth | 2.0% and 4%; operating_margin FY2024 quoted as Operating margin | 31.5% and 32.9%" **Fix:** Make every narrative figure match the tables before building the argument on it.
+**First break: link 4 (Evidence -> numbers).** revenue FY2023 quoted as Revenue | 383,285 and $385.3bn _Quote:_ "Revenue | 383,285 || Revenue was $385.3bn in FY23 before returning to growth." **Fix:** Use one number per metric/period throughout; tie text to the summary table.
 
 ## Root causes in detail
 
-### 1. Narrative figures do not match the numbers (about 8.8 points)
-
-**Why it matters:** The text quotes figures that differ from the tables or the filings, so arguments built on them are wrong even where the model is right.
-
-**How to fix it:**
-1. Make these corrections: p1: '$385.3bn' should match the table (383,285) for revenue FY2023; p1: '4%' should match the table (2.0%) for revenue_growth FY2024; p1: '32.9%' should match the table (31.5%) for operating_margin FY2024; p1: '$118.3bn' should match the table (108,807) for fcf FY2024.
-2. Generate every narrative number from the model or the summary table (one source of truth).
-3. Before publishing, tie each number in the text to a table row or filing line.
-
-**What went wrong, where, and the source:**
-
-| Issue | Where | Quote from the report | Checked against | Uplift |
-|---|---|---|---|---:|
-| 4 argument(s) cite figures that contradict the report's own tables | p1 vs p1 | revenue FY2023 quoted as Revenue \| 383,285 and $385.3bn; revenue_growth FY2024 quoted as Revenue growth \| 2.0% and 4%; operating_margin FY | the report's own table vs its text (p1 vs p1) | +4.0 |
-| 4 figure(s) differ between narrative and tables | p1 vs p1 | revenue FY2023 quoted as Revenue \| 383,285 and $385.3bn | report text (WritingClarityAgent rules) | +1.8 |
-| revenue FY2023 quoted as Revenue \| 383,285 and $385.3bn | p1 vs p1 | Revenue \| 383,285 \|\| Revenue was $385.3bn in FY23 before returning to growth. | the report's own table vs its text (p1 vs p1) | +0.8 |
-| revenue_growth FY2024 quoted as Revenue growth \| 2.0% and 4% | p1 vs p1 | Revenue growth \| 2.0% \|\| Revenue grew 4% to $391.0bn in FY24, while gross margin expanded to 46.2% in FY24. | the report's own table vs its text (p1 vs p1) | +0.8 |
-| operating_margin FY2024 quoted as Operating margin \| 31.5% and 32.9% | p1 vs p1 | Operating margin \| 31.5% \|\| Operating margin reached 32.9% in FY24. | the report's own table vs its text (p1 vs p1) | +0.8 |
-| fcf FY2024 quoted as Free cash flow \| 108,807 and $118.3bn | p1 vs p1 | Free cash flow \| 108,807 \|\| Free cash flow of $118.3bn in FY24 funds buybacks and dividends. | the report's own table vs its text (p1 vs p1) | +0.8 |
-
-### 2. Data presentation and copy-editing (about 8.6 points)
+### 1. Data presentation and copy-editing (about 7.4 points)
 
 **Why it matters:** Undefined metrics, missing units and sources, and typos make figures hard to trust or reuse.
 
@@ -74,14 +54,13 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 | 2 grammar/spelling issue(s) | report | repeated word 'the the'; 'it's services' should be 'its' | report text (WritingClarityAgent rules) | +1.8 |
 | Uses EBITDA/adjusted metrics without a GAAP reconciliation | report |  | report text (ClarityAgent rules) | +1.2 |
 | EBITDA / FCF used without definitions | report |  | report text (ClarityAgent rules) | +1.2 |
-| 2 number-formatting issue(s) (missing units, inconsistent decimals) | report | 134,661 | report text (WritingClarityAgent rules) | +1.2 |
 | 1 table(s) without a 'Source:' line | p2 |  | report text (ClarityAgent rules) | +1.0 |
 | Accounting basis (GAAP/IFRS, reported vs adjusted) is never stated | report |  | report text (ClarityAgent rules) | +0.8 |
 | Fiscal calendar not stated (fiscal year end / 52-53 week convention) | report |  | report text (ClarityAgent rules) | +0.6 |
 | Number '134,661' for ebitda has no unit/currency or period | p1 | EBITDA of 134,661 underscores the cash generation of the franchise. | report text (ClarityAgent rules) | +0.4 |
 | Inconsistent decimals in rows: Diluted EPS | p1 |  | report text (ClarityAgent rules) | +0.4 |
 
-### 3. One-sided: risks and the bear case are missing (about 7.8 points)
+### 2. One-sided: risks and the bear case are missing (about 7.3 points)
 
 **Why it matters:** A reader cannot judge the call without knowing what would make it wrong and what that would cost.
 
@@ -101,9 +80,8 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 | Risks are not linked to the price target | risk section | Risks include competition and regulation. | report text (RiskBalanceAgent rules) | +0.8 |
 | Failure of the core thesis driver is not listed as a risk | risk section | thesis drivers: ai, upgrade cycle | report text (RiskBalanceAgent rules) | +0.8 |
 | Only 2/22 sentences acknowledge risks or negatives (one-sided) | report |  | report text (RiskBalanceAgent rules) | +0.8 |
-| One-sided: almost no counter-arguments or conditions that would invalidate the thesis | report | 1 of 22 narrative sentences carry a counterpoint | report text (ToneObjectivityAgent rules) | +0.5 |
 
-### 4. The valuation does not support the price target (about 5.8 points)
+### 3. The valuation does not support the price target (about 5.8 points)
 
 **Why it matters:** The price target is the report's conclusion. If it cannot be rebuilt from the report's own inputs, the rating rests on an unchecked number.
 
@@ -123,7 +101,7 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 | Terminal value is 78% of EV - target is mostly a perpetuity assumption | p2 | Terminal value accounts for 78% | the report's own valuation inputs, recomputed | +0.8 |
 | No valuation sensitivity (WACC x terminal growth) | valuation |  | the report's own valuation inputs, recomputed | +0.6 |
 
-### 5. Structure and flow (about 4.8 points)
+### 4. Structure and flow (about 4.8 points)
 
 **Why it matters:** The reader should get the conclusion first and see each point built up in order.
 
@@ -140,7 +118,7 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 | 1 key takeaway(s) are never developed in the body | key takeaways | EPS declined to $6.08 in FY24 due to weaker demand in Greater China. | report text (StructureFlowAgent rules) | +1.0 |
 | 1 sentence(s) jump back to an earlier year mid-paragraph | p1 | Revenue was $385.3bn in FY23 before returning to growth. | report text (WritingClarityAgent rules) | +0.8 |
 
-### 6. Opinions are asserted without evidence (about 4.0 points)
+### 5. Opinions are asserted without evidence (about 4.0 points)
 
 **Why it matters:** Claims without a number, source or data point are opinions; the reader has to take them on trust.
 
@@ -156,7 +134,7 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 | 1 of 5 opinion statements have no supporting evidence nearby | p1 | Apple's services franchise is unstoppable and we believe margins will keep expanding. | report text (ArgumentLogicAgent rules) | +1.6 |
 | Rhetoric in place of analysis: underscores, deserves a premium, franchise | p1 | EBITDA of 134,661 underscores the cash generation of the franchise. | report text (ToneObjectivityAgent rules) | +0.4 |
 
-### 7. Forecasts are not anchored to the company's history (about 3.7 points)
+### 6. Forecasts are not anchored to the company's history (about 3.7 points)
 
 **Why it matters:** Forecasts that break from the track record need a quantified reason; otherwise the target inherits an unsupported step-change.
 
@@ -174,6 +152,24 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 | Single-point forecasts only: no bull/base/bear range | report |  | the report's own historical (A) columns vs its estimate (E) columns | +0.8 |
 | Key model assumptions (tax rate, share count / buybacks) not disclosed | report | no forecast tax-rate and/or share-count assumption found | the report's own historical (A) columns vs its estimate (E) columns | +0.6 |
 | FY2025E revenue growth 9.0% vs recent max 2.0% and 2-yr CAGR -0.4% (a driver is named, but not quantified) | p1 | Revenue \| 426,228 | the report's own historical (A) columns vs its estimate (E) columns | +0.5 |
+
+### 7. Narrative figures do not match the numbers (about 3.0 points)
+
+**Why it matters:** The text quotes figures that differ from the tables or the filings, so arguments built on them are wrong even where the model is right.
+
+**How to fix it:**
+1. Make these corrections: p1: '$385.3bn' should match the table (383,285) for revenue FY2023; p1: '4%' should match the table (2.0%) for revenue_growth FY2024; p1: '32.9%' should match the table (31.5%) for operating_margin FY2024; p1: '$118.3bn' should match the table (108,807) for fcf FY2024.
+2. Generate every narrative number from the model or the summary table (one source of truth).
+3. Before publishing, tie each number in the text to a table row or filing line.
+
+**What went wrong, where, and the source:**
+
+| Issue | Where | Quote from the report | Checked against | Uplift |
+|---|---|---|---|---:|
+| revenue FY2023 quoted as Revenue \| 383,285 and $385.3bn | p1 vs p1 | Revenue \| 383,285 \|\| Revenue was $385.3bn in FY23 before returning to growth. | the report's own table vs its text (p1 vs p1) | +0.8 |
+| revenue_growth FY2024 quoted as Revenue growth \| 2.0% and 4% | p1 vs p1 | Revenue growth \| 2.0% \|\| Revenue grew 4% to $391.0bn in FY24, while gross margin expanded to 46.2% in FY24. | the report's own table vs its text (p1 vs p1) | +0.8 |
+| operating_margin FY2024 quoted as Operating margin \| 31.5% and 32.9% | p1 vs p1 | Operating margin \| 31.5% \|\| Operating margin reached 32.9% in FY24. | the report's own table vs its text (p1 vs p1) | +0.8 |
+| fcf FY2024 quoted as Free cash flow \| 108,807 and $118.3bn | p1 vs p1 | Free cash flow \| 108,807 \|\| Free cash flow of $118.3bn in FY24 funds buybacks and dividends. | the report's own table vs its text (p1 vs p1) | +0.8 |
 
 ### 8. Required disclosures are missing (about 1.4 points)
 
@@ -226,9 +222,9 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 - 1 of 5 opinion statements have no supporting evidence nearby (p1). Quote: "Apple's services franchise is unstoppable and we believe margins will keep expanding.". Fix: Attach a number, source or data point to each opinion, or cut it.
 
 **4. Evidence -> numbers: BREAKS** (Are the figures the argument uses correct and consistent?)
-- 4 argument(s) cite figures that contradict the report's own tables (p1 vs p1). Quote: "revenue FY2023 quoted as Revenue | 383,285 and $385.3bn; revenue_growth FY2024 quoted as Revenue growth | 2.0% and 4%; operating_margin FY2024 quoted as Operati". Fix: Make every narrative figure match the tables before building the argument on it.
 - revenue FY2023 quoted as Revenue | 383,285 and $385.3bn (p1 vs p1). Quote: "Revenue | 383,285 || Revenue was $385.3bn in FY23 before returning to growth.". Fix: Use one number per metric/period throughout; tie text to the summary table.
 - revenue_growth FY2024 quoted as Revenue growth | 2.0% and 4% (p1 vs p1). Quote: "Revenue growth | 2.0% || Revenue grew 4% to $391.0bn in FY24, while gross margin expanded to 46.2% in FY24.". Fix: Use one number per metric/period throughout; tie text to the summary table.
+- operating_margin FY2024 quoted as Operating margin | 31.5% and 32.9% (p1 vs p1). Quote: "Operating margin | 31.5% || Operating margin reached 32.9% in FY24.". Fix: Use one number per metric/period throughout; tie text to the summary table.
 
 **5. Numbers -> forecast: BREAKS** (Do the forecasts follow from the history?)
 - Gross margin FY2025E 48.5% exceeds historical peak 46.2% by 2.3% (p1). Quote: "Gross margin | 48.5%". Fix: Justify the margin step-up with a mix/cost bridge or show a scenario where gross margin stays at peak.
@@ -245,6 +241,6 @@ Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main p
 
 **8. Counter-case: BREAKS** (Does the report say what would make it wrong?)
 - Risk section lists only 1 risk(s) in 5 words (risk section). Quote: "Risks include competition and regulation.". Fix: List 3-5 specific risks with their EPS/price-target impact.
-- One-sided: almost no counter-arguments or conditions that would invalidate the thesis (report). Quote: "1 of 22 narrative sentences carry a counterpoint". Fix: Pair each thesis point with what would prove it wrong.
 - No bear/downside case (report). Fix: Add a bear case with its price target and probability.
+- Risk categories not covered: demand / macro, supply chain / operations, valuation / multiple (risk section). Quote: "Risks include competition and regulation.". Fix: Cover each standard risk category or say why it does not apply.
 

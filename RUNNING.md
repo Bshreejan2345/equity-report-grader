@@ -85,7 +85,7 @@ Open `output/run1/scorecard.md`. It opens with **"Conclusion: what went wrong"**
 
 ## 4. Add an LLM grader panel
 
-Pick **one** option. Every option reads the same `panel_brief.json` (the report text, filing facts, earnings-quality flags and rubric) and returns the same JSON. Any grade whose evidence quote is not found word for word in the report is thrown away, so a model that invents quotes can't move the score.
+Pick **one** option. Every option reads the same `panel_brief.json` (the report text, filing facts, earnings-quality flags and rubric) and returns the same JSON. Any grade whose evidence quote is not in the report is thrown away (quotes are matched after ignoring spacing, curly quotes, dashes and punctuation, and must overlap the report text by at least 85%), so a model that invents quotes can't move the score.
 
 ### Option A: Claude in VS Code (Claude Max/Pro plan, no API key)
 
@@ -150,6 +150,8 @@ $env:ANTHROPIC_API_KEY = "<your key>"
 python -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --out output/api --llm --llm-model claude-opus-5-5 --llm-effort medium
 ```
 
+Set `ANTHROPIC_MODEL` to change the default model for the API and CLI options without a flag. Set `ANTHROPIC_SERVER_FALLBACK=1` to opt in to server-side model fallback (a beta); it is off by default.
+
 ### Option E: any chat UI, by hand
 
 Open `output/<run>/panel_brief.json`, paste it into any LLM chat, and ask for the JSON described in its `schema` field. Do this twice, once as the `pm` persona and once as the `editor` persona. Save the answers as `panel_pm.json` and `panel_editor.json` in the same folder, then import them:
@@ -163,13 +165,20 @@ python -m equity_grader.pipeline --report <report> --out output/<run> --panel-fi
 - **Run and Debug** (Ctrl+Shift+D, then F5): the same runs, plus Claude CLI and OpenAI-compatible options. You can set breakpoints in any agent.
 - Tasks and debug configs use the interpreter you select once with Ctrl+Shift+P > "Python: Select Interpreter". This needs the Python extension (by Microsoft).
 
-## 6. Privacy and data
+## 6. Tests
+
+```powershell
+python -m pytest -v
+```
+The suite checks the scoring rules (caps, red-team rescoring, fix-list uplifts never above the points lost, one agent per deduction, LLM-panel attribution), the extraction rules (hypotheticals, periods, one-off amounts and their sign) and that the corrected dummy report beats the flawed one. It takes a few seconds and needs no LLM. The full-mode test is skipped if `cache/` has no SEC data yet.
+
+## 7. Privacy and data
 
 - **Rules only and Ollama:** the report stays on your machine. Only public SEC data is downloaded.
 - **Claude, OpenAI-compatible and Anthropic API options:** the report text is sent to that provider. Check that you are allowed to share the report.
 - **FactSet data is a mock fixture** built from the filings, with realistic quirks added. Its prices and consensus figures are illustrative. Implement `FactSetLiveAdapter` in `equity_grader/agents/sources.py` to use the real feed.
 
-## 7. What is where
+## 8. What is where
 
 | Path | Contents |
 |---|---|

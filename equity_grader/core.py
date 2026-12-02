@@ -141,7 +141,7 @@ class LLM:
     def __init__(self, enabled: bool, backend: str = "api", model: str | None = None, effort: str = "medium",
                  panel_file: str | None = None, base_url: str | None = None) -> None:
         if model is None:
-            model = "claude-opus-5-5" if backend in ("api", "cli") else None
+            model = (os.environ.get("ANTHROPIC_MODEL") or "claude-opus-5-5") if backend in ("api", "cli") else None
         self.enabled, self.backend, self.MODEL, self.effort = enabled, backend, model, effort
         self.panel_file = panel_file
         self.base_url = (base_url or os.environ.get("LLM_BASE_URL") or self.DEFAULT_URLS.get(backend, "")).rstrip("/")
@@ -231,16 +231,13 @@ class LLM:
             return None
         effort = effort or self.effort
         import anthropic
+        kwargs = dict(model=self.MODEL, max_tokens=16000, system=system, messages=[{"role": "user", "content": prompt}],
+                      output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}})
         try:
-            resp = self.client.beta.messages.create(
-                model=self.MODEL,
-                max_tokens=16000,
-                system=system,
-                messages=[{"role": "user", "content": prompt}],
-                output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
+            if os.environ.get("ANTHROPIC_SERVER_FALLBACK", "").lower() in ("1", "true", "yes"):  # opt-in beta
+                resp = self.client.beta.messages.create(**kwargs, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+            else:
+                resp = self.client.messages.create(**kwargs)
             if resp.stop_reason == "refusal":
                 self.error = "model refused"
                 return None
