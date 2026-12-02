@@ -1,0 +1,76 @@
+﻿{
+  // Terminal > Run Task... (or Ctrl+Shift+P > "Tasks: Run Task")
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Grade report",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "equity_grader.pipeline", "--report", "${input:report}", "--ticker", "${input:ticker}",
+               "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Grade report + import panel grades",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "equity_grader.pipeline", "--report", "${input:report}", "--ticker", "${input:ticker}",
+               "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
+               "--panel-file", "output/${input:outName}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Grade report + local Ollama panel",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "equity_grader.pipeline", "--report", "${input:report}", "--ticker", "${input:ticker}",
+               "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
+               "--llm", "--llm-backend", "ollama", "--llm-model", "${input:ollamaModel}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build bundle (zip + full source listing)",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["build_bundle.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build dummy reports",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["make_dummy_report.py"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Regenerate AGENTS.md",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "equity_grader.pipeline", "--agents-doc"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Install requirements",
+      "type": "process",
+      "command": "${command:python.interpreterPath}",
+      "args": ["-m", "pip", "install", "-r", "requirements.txt"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    { "id": "report", "type": "promptString", "description": "Report file", "default": "reports/dummy_AAPL_initiation.pdf" },
+    { "id": "ticker", "type": "promptString", "description": "Ticker", "default": "AAPL" },
+    { "id": "knowledgeDate", "type": "promptString", "description": "Report date YYYY-MM-DD", "default": "2024-11-18" },
+    { "id": "outName", "type": "promptString", "description": "Output folder under output/", "default": "run" },
+    { "id": "ollamaModel", "type": "promptString", "description": "Ollama model (see `ollama list`)", "default": "qwen3:14b" }
+  ]
+}
+

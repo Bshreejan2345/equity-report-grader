@@ -1,0 +1,17 @@
+{
+ "planted_errors": [
+  "Upside stated 18%; $260/$225 - 1 = 15.6% (valuation arithmetic, critical)",
+  "Revenue growth FY24 stated 4%; actual 2.0% (derived-metric error; also contradicts own table)",
+  "EPS decline attributed to China demand; filing shows a one-time $10.2bn State Aid tax charge (causal misattribution)",
+  "FCF FY24 stated $118.3bn; that is operating cash flow - FCF is $108.8bn (label error; conflicts with table)",
+  "Operating margin FY24 stated 32.9%; actual 31.5%",
+  "Revenue FY23 stated $385.3bn in text vs $383,285m in table and filing (minor misstatement + internal conflict)",
+  "EBITDA '134,661' has no unit or period (clarity)",
+  "Promotional language: 'no-brainer', 'unstoppable'",
+  "FY25E revenue growth 9% vs 5-yr max ~33% (FY21) but ~2% CAGR since FY22; gross margin 48.5% vs 46.2% peak",
+  "Terminal growth 4.0% > nominal GDP; terminal value 78% of EV; no sensitivity; no bull/bear cases",
+  "Risk section one line, unquantified; one-off tax charge (QoE) never mentioned",
+  "Grammar: 'it's services', 'the the'; inconsistent decimals in EPS row (7.8 vs 8.70)",
+  "Missing: analyst certification, conflicts of interest, distribution of ratings, fiscal-year-end note, GAAP basis, EBITDA/FCF definitions, source line under Table 2"
+ ]
+}

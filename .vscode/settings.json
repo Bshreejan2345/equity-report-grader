@@ -1,0 +1,11 @@
+{
+  // Pick your Python once: Ctrl+Shift+P > "Python: Select Interpreter".
+  // Tasks and debug configs use whatever interpreter you select.
+  "python.terminal.activateEnvironment": false,
+  "files.exclude": {
+    "**/__pycache__": true
+  },
+  "files.associations": {
+    "audit_log.jsonl": "jsonl"
+  }
+}

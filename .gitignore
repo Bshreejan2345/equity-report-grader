@@ -1,0 +1,11 @@
+# runtime data (downloaded / generated)
+cache/
+output/
+dist/
+__pycache__/
+*.pyc
+
+# local-only settings and secrets
+.claude/settings.local.json
+.env
+*.key

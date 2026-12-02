@@ -1,0 +1,83 @@
+{
+  // Run and Debug (Ctrl+Shift+D): pick a configuration and press F5. Breakpoints work in any agent file.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Grade a report (rules only)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "equity_grader.pipeline",
+      "cwd": "${workspaceFolder}",
+      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+               "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}"],
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Grade a report + import panel grades (--panel-file)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "equity_grader.pipeline",
+      "cwd": "${workspaceFolder}",
+      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+               "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
+               "--panel-file", "output/${input:outName}"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Grade a report + Claude panel via CLI (Max plan, needs `claude /login`)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "equity_grader.pipeline",
+      "cwd": "${workspaceFolder}",
+      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+               "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
+               "--llm", "--llm-backend", "cli", "--llm-effort", "medium"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Grade a report + local Ollama panel",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "equity_grader.pipeline",
+      "cwd": "${workspaceFolder}",
+      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+               "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
+               "--llm", "--llm-backend", "ollama", "--llm-model", "${input:ollamaModel}"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Grade a report + OpenAI-compatible LLM (set LLM_API_KEY)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "equity_grader.pipeline",
+      "cwd": "${workspaceFolder}",
+      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+               "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
+               "--llm", "--llm-backend", "openai", "--llm-base-url", "${input:baseUrl}", "--llm-model", "${input:apiModel}"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Build dummy reports",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/make_dummy_report.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ],
+  "inputs": [
+    { "id": "report", "type": "promptString", "description": "Report file (PDF, DOCX, HTML, XML, JSON, TXT)",
+      "default": "reports/dummy_AAPL_initiation.pdf" },
+    { "id": "ticker", "type": "promptString", "description": "Ticker (US SEC filer)", "default": "AAPL" },
+    { "id": "knowledgeDate", "type": "promptString", "description": "Report publication date YYYY-MM-DD (data as of this date)",
+      "default": "2024-11-18" },
+    { "id": "outName", "type": "promptString", "description": "Output folder name under output/", "default": "run" },
+    { "id": "ollamaModel", "type": "promptString", "description": "Ollama model (see `ollama list`)", "default": "qwen3:14b" },
+    { "id": "baseUrl", "type": "pickString", "description": "OpenAI-compatible server",
+      "options": ["https://api.openai.com/v1", "https://generativelanguage.googleapis.com/v1beta/openai",
+                  "https://openrouter.ai/api/v1", "https://api.groq.com/openai/v1", "http://localhost:1234/v1",
+                  "http://localhost:11434/v1"], "default": "https://api.openai.com/v1" },
+    { "id": "apiModel", "type": "promptString", "description": "Model name on that server" }
+  ]
+}

@@ -1,0 +1,61 @@
+# Equity report grader (multi-agent prototype)
+
+Scores a sell-side equity research report (PDF, DOCX, HTML, XML, JSON, TXT) for data accuracy, data clarity, analysis quality and communication, then lists what to improve, ranked by score impact.
+
+- **[RUNNING.md](RUNNING.md)**: how to run it with no LLM, with Claude (VS Code or CLI), with Ollama, or with any OpenAI-compatible LLM.
+- **[AGENTS.md](AGENTS.md)**: all 29 agents, with their inputs, outputs and built-in cross-checks.
+- `examples/`: scorecards for a flawed dummy report and a corrected control version.
+- `python build_bundle.py` builds `dist/equity_grader_bundle.zip` plus `dist/ALL_SOURCE.md` (every source line in one file).
+
+## Run it
+
+```powershell
+$py = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+& $py make_dummy_report.py                                   # builds the dummy reports in reports/
+& $py -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --ticker AAPL --knowledge-date 2024-11-18 --out output/run1
+& $py -m equity_grader.pipeline --agents-doc                 # regenerates AGENTS.md from the code
+```
+
+### Claude grader panel (optional)
+
+There are three ways to add the two Claude graders (portfolio manager and editor). Default model `claude-opus-5-5`, effort `medium`:
+
+| Option | Command flags | Billing |
+|---|---|---|
+| API | `--llm` | Anthropic API key (`ANTHROPIC_API_KEY`), billed per token |
+| Claude subscription via the CLI | `--llm --llm-backend cli` | Your Claude plan. Run `claude /login` once in a terminal first; set `CLAUDE_CLI` if `claude` is not on PATH |
+| Import grades made elsewhere | `--panel-file <folder>` | No model calls. The folder holds `panel_pm.json` / `panel_editor.json`, produced from the run's `panel_brief.json` (e.g. by Claude Code subagents) |
+
+Every run writes `panel_brief.json`, which holds the inputs the graders receive. Any grader score whose evidence quote is not found word for word in the report is discarded. If no panel runs, the scorecard says so and uses rule-based scores only.
+
+## Outputs (per run)
+
+| File | What it holds |
+|---|---|
+| `scorecard.md` | Score, grade, breakdown, reconciliation, QoE flags, claim-by-claim checks, findings, and **section 7, "What could be improved"** |
+| `scorecard.json` | The same content, machine-readable |
+| `benchmark.json` | Golden record: agreed value, status, agreeing sources and confidence for each field |
+| `reconciliation_log.json` | Every break between sources, the hypotheses tested, and escalations to you |
+| `audit_log.jsonl` | Every agent action and source access, including denied ones |
+
+## What is real and what is mocked
+
+- **Real:** SEC EDGAR XBRL facts and 10-K text (point-in-time as of `--knowledge-date`), all agent logic and all checks.
+- **Mocked:** FactSet. The fixture in `cache/factset_mock_*.json` is built from the filings, then given realistic vendor quirks: shares delivered in thousands, capex with a negative sign, dividends shifted one year, debt that includes leases, and one unexplained EPS difference. The share price and consensus figures are illustrative.
+- To go live, implement `FactSetLiveAdapter` in `equity_grader/agents/sources.py` with the same interface as the mock. Bloomberg and Capital IQ plug in the same way: `BloombergAgent` / `CapIQAgent` stubs.
+
+## Layout
+
+```
+equity_grader/
+  core.py          data contract, Finding, Broker (source isolation), audit log, LLM wrapper
+  metrics.py       metric dictionary: XBRL tags, aliases, units, materiality, tolerances
+  agents/sources.py    L0-L1: entity resolution, EDGAR, FactSet, plug-ins, self-checks, market data
+  agents/reconcile.py  L2: reconciliation (fingerprints, rounds, escalation) + golden record
+  agents/qoe.py        L2: quality of earnings from the 10-K
+  agents/report.py     L3: ingestion, table/claim extraction, labeling, verification, consistency, clarity
+  agents/semantics.py  L4: forecast, valuation, logic, risk/QoE, tone, writing, compliance, LLM panel, red team
+  agents/scoring.py    L5: run health, scorecard, improvement plan
+  pipeline.py      orchestrator + report writer
+make_dummy_report.py   dummy report (with planted errors) + corrected control version
+```

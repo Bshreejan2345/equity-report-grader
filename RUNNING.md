@@ -1,0 +1,135 @@
+# How to run the equity report grader
+
+The grader is 29 agents in plain Python. The rule-based agents always run and need **no LLM**. An LLM is only used for the optional two-grader panel: a portfolio-manager grader and an editor grader, plus a tie-breaker when they disagree. You can run that panel on Claude, on a local model through Ollama, or on any OpenAI-compatible LLM.
+
+## 1. Install (once)
+
+1. Install Python 3.10 or newer from python.org (tick "Add to PATH").
+2. Unzip `equity_grader_bundle.zip` and open a terminal in the `equity_grader_bundle` folder.
+3. Install the packages:
+```powershell
+python -m pip install -r requirements.txt
+```
+4. Build the two dummy reports (optional; they are already in `reports/`):
+```powershell
+python make_dummy_report.py
+```
+
+The first run downloads SEC EDGAR data into `cache/`, so it needs internet. Later runs reuse the cache.
+
+## 2. Run with rules only (no LLM)
+
+```powershell
+python -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --ticker AAPL --knowledge-date 2024-11-18 --out output/run1
+```
+
+Open `output/run1/scorecard.md`. Its last section, "What could be improved", is the ranked list of fixes.
+
+| Flag | Meaning |
+|---|---|
+| `--report` | The report file: PDF, DOCX, HTML, XML, JSON or TXT |
+| `--ticker` | A US SEC filer. Non-US companies need a local-regulator adapter |
+| `--knowledge-date` | The report's publication date. All data is taken as of this date |
+| `--out` | The output folder |
+
+## 3. Add an LLM grader panel
+
+Pick **one** option. Every option reads the same `panel_brief.json` (the report text, filing facts, earnings-quality flags and rubric) and returns the same JSON. Any grade whose evidence quote is not found word for word in the report is thrown away, so a model that invents quotes can't move the score.
+
+### Option A: Claude in VS Code (Claude Max/Pro plan, no API key)
+
+1. Install VS Code and the **Claude Code** extension (by Anthropic), then sign in with your Claude account.
+2. Open the bundle folder in VS Code (File > Open Folder) and trust it.
+3. In the Claude Code panel, type:
+```
+/grade-report reports/dummy_AAPL_initiation.pdf AAPL 2024-11-18
+```
+Claude runs the rule-based pass, launches the two Opus graders as subagents at medium effort, adds a tie-breaker if needed, imports the grades (`--panel-file`) and summarizes the result. The workflow is defined in `.claude/skills/grade-report/SKILL.md`; edit it to change the model, effort or personas.
+
+**Same Claude plan, from a terminal:** run `claude /login` once, then use the CLI backend:
+```powershell
+python -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --out output/claude_cli --llm --llm-backend cli --llm-model claude-opus-5-5 --llm-effort medium
+```
+If `claude` is not on PATH, set `CLAUDE_CLI` to the full path of `claude.exe`.
+
+### Option B: Ollama (local, free, private: the report never leaves your PC)
+
+1. Install Ollama from ollama.com, then pull a model:
+```powershell
+ollama pull qwen3:14b
+```
+2. Run:
+```powershell
+python -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --out output/ollama --llm --llm-backend ollama --llm-model qwen3:14b
+```
+
+- Use `--llm-base-url http://<host>:11434` if Ollama runs on another machine.
+- Models of about 14B parameters or more are needed; smaller models often fail the word-for-word quote check, so their grades are dropped.
+- Expect a few minutes per report on a laptop GPU.
+
+### Option C: any other LLM through an OpenAI-compatible API
+
+Set the key once per terminal, then point `--llm-base-url` at the provider:
+```powershell
+$env:LLM_API_KEY = "<your key>"
+```
+```powershell
+python -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --out output/other --llm --llm-backend openai --llm-base-url <URL> --llm-model <MODEL>
+```
+
+| Provider | `--llm-base-url` |
+|---|---|
+| OpenAI | `https://api.openai.com/v1` |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| OpenRouter (many models) | `https://openrouter.ai/api/v1` |
+| Groq | `https://api.groq.com/openai/v1` |
+| Azure OpenAI | `https://<resource>.openai.azure.com/openai/deployments/<deployment>` (see your Azure portal) |
+| LM Studio (local) | `http://localhost:1234/v1` (no key) |
+| vLLM / other self-hosted | `http://<host>:8000/v1` |
+| Ollama's OpenAI endpoint | `http://localhost:11434/v1` (no key) |
+
+Use the model name exactly as the provider lists it. The grader first asks for strict JSON-schema output and falls back to plain JSON mode if the server doesn't support it.
+
+### Option D: Anthropic API (pay per token)
+
+```powershell
+$env:ANTHROPIC_API_KEY = "<your key>"
+```
+```powershell
+python -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --out output/api --llm --llm-model claude-opus-5-5 --llm-effort medium
+```
+
+### Option E: any chat UI, by hand
+
+Open `output/<run>/panel_brief.json`, paste it into any LLM chat, and ask for the JSON described in its `schema` field. Do this twice, once as the `pm` persona and once as the `editor` persona. Save the answers as `panel_pm.json` and `panel_editor.json` in the same folder, then import them:
+```powershell
+python -m equity_grader.pipeline --report <report> --out output/<run> --panel-file output/<run>
+```
+
+## 4. Running from VS Code without chat
+
+- **Terminal > Run Task** (Ctrl+Shift+B): Grade report, Grade report + local Ollama panel, Grade report + import panel grades, Build dummy reports, Build bundle, Regenerate AGENTS.md, Install requirements.
+- **Run and Debug** (Ctrl+Shift+D, then F5): the same runs, plus Claude CLI and OpenAI-compatible options. You can set breakpoints in any agent.
+- Tasks and debug configs use the interpreter you select once with Ctrl+Shift+P > "Python: Select Interpreter". This needs the Python extension (by Microsoft).
+
+## 5. Privacy and data
+
+- **Rules only and Ollama:** the report stays on your machine. Only public SEC data is downloaded.
+- **Claude, OpenAI-compatible and Anthropic API options:** the report text is sent to that provider. Check that you are allowed to share the report.
+- **FactSet data is a mock fixture** built from the filings, with realistic quirks added. Its prices and consensus figures are illustrative. Implement `FactSetLiveAdapter` in `equity_grader/agents/sources.py` to use the real feed.
+
+## 6. What is where
+
+| Path | Contents |
+|---|---|
+| `equity_grader/core.py` | Data format, findings, audit log, source-isolation broker, all LLM backends |
+| `equity_grader/metrics.py` | Metric dictionary: XBRL tags, aliases, units, materiality, tolerances |
+| `equity_grader/agents/sources.py` | Entity resolution, EDGAR, FactSet (mock), Bloomberg/CapIQ stubs, self-checks, market data |
+| `equity_grader/agents/reconcile.py` | Reconciliation (error fingerprints, rounds, escalation) and the golden record |
+| `equity_grader/agents/qoe.py` | Quality of earnings from the 10-K |
+| `equity_grader/agents/report.py` | Ingestion, table and claim extraction, labeling, verification, consistency, clarity |
+| `equity_grader/agents/semantics.py` | Forecast, valuation, logic, risk, tone, writing, compliance, LLM panel, red team |
+| `equity_grader/agents/scoring.py` | Run health, scorecard, improvement plan |
+| `equity_grader/pipeline.py` | Orchestrator, output writer, command-line interface |
+| `AGENTS.md` | Every agent's mission, inputs, outputs and built-in cross-checks |
+| `examples/` | Scorecards for the flawed and corrected dummy reports |
