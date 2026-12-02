@@ -7,6 +7,34 @@ from ..core import Agent
 
 ONE_OFF_TERMS = r"(one-time|one time|non-recurring|nonrecurring|State Aid|impairment|restructuring|litigation settlement|special charge)"
 NEG_WINDOW = r"(no|not|did not identify|there were no|without)"
+AMOUNT_RE = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)\s?(billion|million|bn|m)\b", re.I)
+BENEFIT_RE = re.compile(r"\b(benefit|credit|release|reversal|gain)s?\b", re.I)
+CHARGE_RE = re.compile(r"\b(charge|expense|provision|settlement|write-?down|impairment|loss)s?\b", re.I)
+
+
+def nearest_amount(sentence: str, pos: int) -> tuple[float | None, bool]:
+    """Dollar amount (USD m) closest to character `pos` (the one-off keyword), and whether it should be ADDED BACK
+    to reported earnings (a charge/expense/provision/settlement) or removed (a benefit/credit/release/gain).
+    The sign is read from the words nearest the amount; ambiguous wording defaults to a charge."""
+    best = None
+    for m in AMOUNT_RE.finditer(sentence):
+        dist = 0 if m.start() <= pos <= m.end() else min(abs(m.start() - pos), abs(m.end() - pos))
+        if best is None or dist < best[0]:
+            best = (dist, m)
+    if best is None:
+        return None, True
+    m = best[1]
+    unit = m.group(2).lower()
+    amt = float(m.group(1).replace(",", "")) * (1000 if unit in ("billion", "bn") else 1)
+    lo, hi = max(0, min(m.start(), pos) - 60), max(m.end(), pos) + 60
+    ctx = sentence[lo:hi]
+    centre = (m.start() + m.end()) / 2 - lo
+
+    def closest(rx):
+        return min((abs((h.start() + h.end()) / 2 - centre) for h in rx.finditer(ctx)), default=None)
+    b, c = closest(BENEFIT_RE), closest(CHARGE_RE)
+    add_back = not (b is not None and (c is None or b < c))
+    return amt, add_back
 
 
 class QualityOfEarningsAgent(Agent):
@@ -117,15 +145,19 @@ class QualityOfEarningsAgent(Agent):
                     flags.append(self._flag(sev, code, f"Filing states: {code.replace('_', ' ')}", "10-K", s[:240]))
                     break
         for s in sentences:
-            if re.search(ONE_OFF_TERMS, s, re.I) and re.search(r"\$\s?\d[\d.,]*\s?(billion|million)", s) and len(s) < 500:
-                m = re.search(r"\$\s?(\d[\d.,]*)\s?(billion|million)", s)
-                amt = float(m.group(1).replace(",", "")) * (1000 if m.group(2) == "billion" else 1)
-                kw = re.search(ONE_OFF_TERMS, s, re.I).group(1)
+            if re.search(ONE_OFF_TERMS, s, re.I) and AMOUNT_RE.search(s) and len(s) < 500:
+                kwm = re.search(ONE_OFF_TERMS, s, re.I)
+                kw = kwm.group(1)
                 found["keywords"].append(kw.lower())
                 if "tax" in s.lower() and "tax_charge_m" not in found and ("one-time" in s.lower() or "state aid" in s.lower()):
-                    found["tax_charge_m"] = amt
+                    amt, add_back = nearest_amount(s, kwm.start())
+                    if amt is None:
+                        continue
+                    # positive = add back to reported NI (a charge); negative = remove a one-off benefit
+                    found["tax_charge_m"] = amt if add_back else -amt
+                    what = ("depressed by a non-recurring charge" if add_back else "flattered by a non-recurring benefit")
                     flags.append(self._flag("watch", "one_off_tax_charge", f"One-time tax item of ${amt:,.0f}m disclosed "
-                                            "- reported EPS is depressed by a non-recurring charge", "income tax note / MD&A", s[:240]))
+                                            f"- reported EPS is {what}", "income tax note / MD&A", s[:240]))
                 if len(found["keywords"]) > 12:
                     break
         found["keywords"] = sorted(set(found["keywords"]))

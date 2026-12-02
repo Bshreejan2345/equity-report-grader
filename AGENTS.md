@@ -301,7 +301,7 @@ Measure objectivity: promotional/absolute language, tone vs rating, tone vs the 
   - Rhetoric without analysis ('underscores', 'deserves a premium')
   - Headline states a forecast as fact
   - Forecasts stated with certainty ('will drive') instead of 'we expect'
-  - Counter-arguments present (however/but/bear case)
+  - Counter-arguments present (however/but/bear case); skipped when RiskBalanceAgent already charged one-sidedness
   - Net tone sign consistent with rating
   - Upbeat tone while headline EPS fell must acknowledge the decline
 
@@ -314,8 +314,7 @@ Score readability, grammar/spelling, structure (key points first, rating/target 
 - **Built-in cross-checks:**
   - Flesch reading ease and sentence length
   - Repeated words / its-it's / common misspellings (6 pts each)
-  - Narrative vs table figure drift
-  - Number formatting (units, decimals)
+  - Narrative vs table drift: info cross-reference only (deducted once, under clarity)
   - Paragraph fragmentation
   - Chronological order of periods
   - Prose arithmetic foots
@@ -331,6 +330,7 @@ Check required research disclosures are present (certification, rating definitio
 - **Source access:** none (Broker / blackboard only)
 - **Built-in cross-checks:**
   - Checklist driven (FINRA 2241 / MiFID II style items); presence only, not legal sign-off
+  - A missing pricing date is charged once, by ClarityAgent
   - 10 items: certification, rating definitions, conflicts, price date, distribution, disclaimer, named analyst, IB/compensation, price/rating history, risks-to-target statement
 
 ### StructureFlowAgent

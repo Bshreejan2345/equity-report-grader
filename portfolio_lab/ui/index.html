@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio Lab</title>
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+<nav>
+  <h1>Portfolio Lab</h1>
+  <button data-view="analyzer" class="active">Security analyzer</button>
+  <button data-view="compare">Compare</button>
+  <button data-view="portfolio">Portfolio</button>
+  <button data-view="optimizer">Optimizer</button>
+  <button data-view="settings">Data &amp; settings</button>
+  <div class="foot" id="foot"></div>
+</nav>
+<main>
+  <!-- Security analyzer -->
+  <section id="analyzer">
+    <h2>Security analyzer</h2>
+    <p class="sub">CAPM, Sharpe, Sortino, alpha, M², Treynor, factor loadings and risk for any stock or ETF over any period.</p>
+    <div class="filters" data-filters="analyzer">
+      <label>Ticker <input class="ticker" name="ticker" value="AAPL"></label>
+      <label>Benchmark <input class="ticker" name="benchmark" placeholder="auto"></label>
+      <div class="field">Period <div class="presets"></div></div>
+      <label>Start <input type="date" name="start"></label>
+      <label>End <input type="date" name="end"></label>
+      <label>Frequency <select name="freq"><option value="M">Monthly</option><option value="W">Weekly</option><option value="D">Daily</option></select></label>
+      <label>Risk-free <select name="risk_free"><option value="DTB3">3M T-bill (FRED DTB3)</option><option value="DGS1MO">1M Treasury (FRED)</option><option value="french">Ken French RF</option><option value="zero">Zero</option></select></label>
+      <label>Factors <select name="factors"><option value="ff3">Fama-French 3</option><option value="ff3mom">FF3 + momentum</option><option value="ff5">Fama-French 5</option><option value="ff5mom">FF5 + momentum</option><option value="">None</option></select></label>
+      <button class="primary" data-run="analyzer">Analyze</button>
+    </div>
+    <div id="analyzer-out"></div>
+  </section>
+
+  <!-- Compare -->
+  <section id="compare" class="hidden">
+    <h2>Compare</h2>
+    <p class="sub">Several tickers against one benchmark. Each uses its own overlap with the benchmark.</p>
+    <div class="filters" data-filters="compare">
+      <label>Tickers <input name="tickers" value="AAPL MSFT SPY QQQ AGG" style="width:260px;text-transform:uppercase"></label>
+      <label>Benchmark <input class="ticker" name="benchmark" placeholder="^SP500TR"></label>
+      <div class="field">Period <div class="presets"></div></div>
+      <label>Start <input type="date" name="start"></label>
+      <label>End <input type="date" name="end"></label>
+      <label>Frequency <select name="freq"><option value="M">Monthly</option><option value="W">Weekly</option><option value="D">Daily</option></select></label>
+      <button class="primary" data-run="compare">Compare</button>
+    </div>
+    <div id="compare-out"></div>
+  </section>
+
+  <!-- Portfolio -->
+  <section id="portfolio" class="hidden">
+    <h2>Portfolio</h2>
+    <p class="sub">Evaluate the portfolio as a whole: performance, where the risk comes from, diversification, attribution and stress tests.</p>
+    <div class="card">
+      <div class="row-actions" style="margin:0 0 8px">
+        <strong>Holdings</strong>
+        <div class="presets" id="mode"><button data-mode="weights" class="on">Target weights</button><button data-mode="transactions">Transactions</button></div>
+        <span class="muted" id="weight-sum"></span>
+      </div>
+      <div id="weights-editor">
+        <table class="builder"><thead><tr><th class="l">Ticker</th><th>Weight %</th><th class="l">Segment (for attribution)</th><th></th></tr></thead><tbody id="holdings"></tbody></table>
+        <div class="row-actions"><button class="ghost" id="add-row">+ Add holding</button><span class="muted">Use CASH for cash (earns the risk-free rate).</span></div>
+      </div>
+      <div id="tx-editor" class="hidden">
+        <p class="note muted">CSV with columns <code>date,ticker,action,shares,price,fees,amount</code>. Actions: BUY, SELL, DEPOSIT, WITHDRAW. Shares as traded (splits are adjusted for you). Buys larger than cash count as deposits.</p>
+        <textarea id="tx-csv" rows="7" style="width:100%">date,ticker,action,shares,price,fees,amount
+2020-01-02,,DEPOSIT,,,,20000
+2020-01-02,AAPL,BUY,20,300.35,1,
+2020-01-02,AGG,BUY,100,112.80,1,
+2022-03-01,AAPL,SELL,20,163.20,1,</textarea>
+        <div class="row-actions"><input type="file" id="tx-file" accept=".csv,text/csv"></div>
+      </div>
+    </div>
+    <div class="filters" data-filters="portfolio" style="margin-top:14px">
+      <label>Benchmark <input class="ticker" name="benchmark" placeholder="^SP500TR"></label>
+      <div class="field">Period <div class="presets"></div></div>
+      <label>Start <input type="date" name="start"></label>
+      <label>End <input type="date" name="end"></label>
+      <label>Frequency <select name="freq"><option value="M">Monthly</option><option value="W">Weekly</option><option value="D">Daily</option></select></label>
+      <label>Rebalance <select name="rebalance"><option value="M">Monthly</option><option value="Q">Quarterly</option><option value="A">Annually</option><option value="threshold">Drift &gt; 5%</option><option value="none">Never (buy &amp; hold)</option></select></label>
+      <label>Cost (bps) <input type="number" name="cost_bps" value="5" min="0" step="1"></label>
+      <label>Stress proxy <input class="ticker" name="stress_proxy" value="TLT" title="A ticker to shock, e.g. TLT for rates"></label>
+      <label>Shock % <input type="number" name="stress_shock" value="-10" step="1"></label>
+      <button class="primary" data-run="portfolio">Analyze portfolio</button>
+    </div>
+    <div id="portfolio-out"></div>
+  </section>
+
+  <!-- Optimizer -->
+  <section id="optimizer" class="hidden">
+    <h2>Optimizer &amp; Black-Litterman</h2>
+    <p class="sub">Uses the holdings from the Portfolio page. Add your views, see the posterior returns, the efficient frontier and the trades to get there.</p>
+    <div class="card">
+      <strong>Views</strong>
+      <table class="builder"><thead><tr><th class="l">Type</th><th class="l">Asset / outperformer</th><th class="l">Underperformer</th><th>Return %</th><th>Confidence</th><th></th></tr></thead><tbody id="views"></tbody></table>
+      <div class="row-actions"><button class="ghost" id="add-view">+ Add view</button><span class="muted">Absolute: expected total return a year. Relative: outperformance a year.</span></div>
+    </div>
+    <div class="filters" data-filters="optimizer" style="margin-top:14px">
+      <div class="field">History <div class="presets"></div></div>
+      <label>Start <input type="date" name="start"></label>
+      <label>End <input type="date" name="end"></label>
+      <label>Expected returns <select name="expected_returns"><option value="black_litterman">Black-Litterman</option><option value="capm">CAPM (beta × premium)</option><option value="historical">Historical mean</option></select></label>
+      <label>Prior weights <select name="prior"><option value="current">Current portfolio</option><option value="equal">Equal</option></select></label>
+      <label>Market premium % <input type="number" name="mrp" value="5" step="0.5"></label>
+      <label>Max weight % <input type="number" name="max_weight" value="60" step="5"></label>
+      <label>Objective <select name="objective"><option value="max_sharpe">Max Sharpe</option><option value="max_utility">Max utility</option></select></label>
+      <button class="primary" data-run="optimizer">Optimize</button>
+    </div>
+    <div id="optimizer-out"></div>
+  </section>
+
+  <!-- Settings -->
+  <section id="settings" class="hidden">
+    <h2>Data &amp; settings</h2>
+    <p class="sub">Where the numbers come from. Keys are kept in Windows Credential Manager, never in files.</p>
+    <div class="card" id="settings-out"></div>
+  </section>
+</main>
+<script type="module" src="/ui/app.js"></script>
+</body>
+</html>

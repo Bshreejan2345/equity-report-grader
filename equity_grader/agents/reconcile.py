@@ -85,8 +85,9 @@ class ReconciliationAgent(Agent):
                     st["values"][PRIMARY], st["values"][vname] = pdp.value, vdp.value
                     unit = METRICS[key[0]]["unit"]
                     if within_tol(unit, pdp.value, vdp.value):
-                        if st["status"] == STATUS_UNRESOLVED and st.get("_corrected"):
+                        if st.get("_corrected") and st["status"] != STATUS_MATCH_NORM:
                             st["status"] = STATUS_MATCH_NORM
+                            st["notes"] += [n for n in vdp.notes if n not in st["notes"]]
                         if vdp.notes and st["status"] == STATUS_MATCH:
                             st["status"] = STATUS_MATCH_NORM
                             st["notes"] += vdp.notes
@@ -202,6 +203,6 @@ class GoldenRecordAgent(Agent):
                                      "confidence": round(conf, 3), "source_ref": dp.source_ref,
                                      "period_end": dp.period_end, "notes": (st or {}).get("notes", [])}
         self.ctx.bb["golden_record"] = gr
-        self.ctx.bb["last_actual_fy"] = max(k[1] for k in gr)
+        self.ctx.bb["last_actual_fy"] = max((k[1] for k in gr), default=int(self.ctx.knowledge_date[:4]) - 1)
         self.log("published", fields=len(gr))
         return gr

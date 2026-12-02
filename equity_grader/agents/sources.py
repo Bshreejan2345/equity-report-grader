@@ -327,12 +327,23 @@ class EntityResolutionAgent(Agent):
     CROSS_CHECKS = ["Name from EDGAR == name from vendor (fuzzy)", "Fiscal year end consistent across last 3 10-Ks",
                     "Non-US filer detected -> route to local-regulator adapter"]
     SOURCE_ACCESS = ["edgar"]
+    FYE_TAGS = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
+                "InterestAndDividendIncomeOperating", "NetIncomeLoss"]
 
     def run(self) -> dict:
         ed: EdgarAdapter = self.ctx.broker.get_source(self.NAME, "edgar")
         ent = ed.resolve_ticker(self.ctx.ticker)
-        ends = ed.annual("RevenueFromContractWithCustomerExcludingAssessedTax", "flow", self.ctx.knowledge_date)
-        fy_ends = {fy: r["end"] for fy, r in ends.items()}
+        ends, used = {}, None
+        for tag in self.FYE_TAGS:  # banks / insurers / older filers don't use the ASC 606 revenue tag
+            ends = ed.annual(tag, "flow", self.ctx.knowledge_date)
+            if ends:
+                used = tag
+                break
+        if not ends:
+            raise ValueError(f"no annual 10-K flow facts for {self.ctx.ticker} filed on/before {self.ctx.knowledge_date} "
+                             f"(tried {', '.join(self.FYE_TAGS)})")
+        fy_ends = {fy: r["end"] for fy, r in sorted(ends.items())}
+        ent["fye_tag"] = used
         months = {date.fromisoformat(e).month for e in list(fy_ends.values())[-3:]}
         ent.update({"fy_ends": fy_ends, "fye_months": sorted(months), "fifty_two_53_week": len({e[-2:] for e in fy_ends.values()}) > 1})
         self.log("resolved", **{k: v for k, v in ent.items() if k != "fy_ends"})
@@ -446,7 +457,7 @@ class FactSetAgent(SourceAgent):
             return {"verdict": "defend", "evidence": "derived from own fields", "corrected": None}
         d = fs.dictionary(code)
         # period alignment: value's period_end must match the fiscal year end
-        if dp and fy_end and dp.period_end != fy_end:
+        if hypothesis == "period_shift" and dp and fy_end and dp.period_end != fy_end:
             v = fs.by_period_end(code, fy_end)
             if v is not None:
                 corrected = v * (fs.data.get("default_scale", 1e6) / 1e6 if METRICS[metric]["unit"] == "USD_m" else 1)

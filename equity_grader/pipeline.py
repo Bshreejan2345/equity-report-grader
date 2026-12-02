@@ -322,10 +322,14 @@ def _write_tail(ctx: RunContext, L: list, start: int) -> None:
     if not semantic:
         groups = {"accuracy": bb["verification"]["findings"], **groups}
     groups.update({d: r["findings"] for d, r in bb["a4"].items()})
+    W = bb.get("weights", {})
     for d, fs in groups.items():
         if not fs:
             continue
-        L.append(f"**{d}** ({sc['dimensions'].get(d)})")
+        if W and W.get(d, 0) <= 0:  # weight 0 in this mode: shown for information, costs no points
+            L.append(f"**{d}** (info only in this mode, not scored: {bb['a4'].get(d, {}).get('score')})")
+        else:
+            L.append(f"**{d}** ({sc['dimensions'].get(d)})")
         for f in fs:
             ev = f" _Evidence:_ \"{f.evidence[:160]}\"" if f.evidence else ""
             L.append(f"- [{f.severity}] {f.message} ({f.location}).{ev}")
