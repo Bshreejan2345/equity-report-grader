@@ -34,8 +34,9 @@ Output folder: `output/<file-stem>` (call it `<out>`).
 4. **Final run with the panel:**
    `& $py -m equity_grader.pipeline --report <report> --ticker <ticker> --knowledge-date <date> --out <out> --panel-file <out>`
 
-5. **Report back** from `<out>/scorecard.md`, briefly:
+5. **Report back** from `<out>/scorecard.md` and `<out>/diagnosis.md`, briefly:
    - The overall score, the grade, and whether it is provisional (and why). In semantic mode, give the exam mark, the band (Distinction/Merit/Pass/Fail) and the marks-by-question table.
+   - **The conclusion:** the verdict paragraph; the top 3 root causes, each with the source it was checked against and how to fix it; and where the argument first breaks, with its quote. Use the exact corrections from `diagnosis.md`.
    - A table of dimension scores: rules vs PM vs editor.
    - The top 5 items from section 7, "What could be improved", each with its estimated uplift and location.
    - Any "Data questions for you" (reconciliation escalations): ask the user these, do not answer them yourself.

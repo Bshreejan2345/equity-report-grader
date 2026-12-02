@@ -5,6 +5,43 @@
 - **Mark: 54.1 / 100: Fail** (grade D)
 - Graders: rule-based only (run with --llm to add an LLM panel)
 
+## Conclusion: what went wrong
+
+Score 54.1 / 100 (Fail). The report's call is Buy with a $260 target. The main problem: narrative figures do not match the numbers (6 issue(s), about 8.8 points). Next: data presentation and copy-editing (8.6); one-sided: risks and the bear case are missing (7.8). Most serious single error: DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 (p2). The argument first breaks at link 4, Evidence -> numbers: 4 argument(s) cite figures that contradict the report's own tables (p1 vs p1). Everything after it inherits the problem, and 4 later link(s) are also weak or broken. Fixing the top 3 cause(s) is worth about +25.2, taking the report to about 79 (Merit).
+
+**Thesis as written:** "We initiate coverage of Apple with a Buy rating and a price target of $260."
+
+### Root causes (ranked by points lost)
+
+| # | Root cause | Points lost | Issues | Where | Checked against | How to fix |
+|---|---|---:|---:|---|---|---|
+| 1 | Narrative figures do not match the numbers | 8.8 | 6 | p1 vs p1 | the report's own table vs its text (p1 vs p1); report text (WritingClarityAgent rules) | Make these corrections: p1: '$385.3bn' should match the table (383,285) for revenue FY2023; p1: '4%' should match the table (2.0%) for revenue_growth FY2024; p1: '32.9%' should match the table (31.5%) for operating_margin FY2024; p1: '$118.3bn' should match the table (108,807) for fcf FY2024. Generate every narrative number from the model or the summary table (one source of truth). |
+| 2 | Data presentation and copy-editing | 8.6 | 9 | p1, p2, report | report text (WritingClarityAgent rules); report text (ClarityAgent rules) | Define every non-GAAP metric and reconcile it to GAAP. Give every figure a unit, currency and period, and every table a source line. |
+| 3 | One-sided: risks and the bear case are missing | 7.8 | 8 | report, risk section | report text (RiskBalanceAgent rules); report text (ToneObjectivityAgent rules) | List 3-5 specific risks, each with its EPS or price-target impact. Add a bear case with its value and probability, including failure of the core thesis driver. |
+| 4 | The valuation does not support the price target | 5.8 | 5 | p1, p2, valuation | the report's own valuation inputs, recomputed | Make these corrections: p1: upside '18.0%' should be 15.6% (target $260 / price $225.00 - 1). Rebuild the equity bridge: PV(FCF) + PV(terminal value) = EV, then (EV + net cash) / diluted shares = target. |
+| 5 | Structure and flow | 4.8 | 4 | body, key takeaways, p1 | report text (StructureFlowAgent rules); report text (WritingClarityAgent rules) | Lead with rating, target and the one-line reason; then thesis, financials, valuation, risks, disclosures. Develop each key takeaway in the body and link paragraphs with transitions. |
+| 6 | Opinions are asserted without evidence | 4.0 | 3 | p1 | report text (ArgumentLogicAgent rules); report text (ToneObjectivityAgent rules) | Attach a number, source or data point to each opinion, or cut it. Cite a source for every statistic and superlative. |
+| 7 | Forecasts are not anchored to the company's history | 3.7 | 5 | p1, report | the report's own historical (A) columns vs its estimate (E) columns | Show the base rate (3-year growth and peak margins) next to each forecast. Bridge every step-change: units x price by segment, mix and cost drivers for margins. |
+| 8 | Required disclosures are missing | 1.4 | 7 | disclosures | report text (ComplianceAgent rules) | Add the missing disclosure sections from the compliance checklist. |
+| 9 | Promotional tone | 1.0 | 3 | p1, title | report text (ToneObjectivityAgent rules) | Replace absolutes ('no-brainer', 'will') with conditional, evidence-backed wording ('we expect ... if ...'). |
+
+### Where the logic breaks down (argument chain)
+
+| # | Link | Status | Why | Where |
+|---|---|---|---|---|
+| 1 | Headline and thesis | WEAK | Headline states a forecast/opinion as fact | title |
+| 2 | Thesis -> supporting points | WEAK | Choppy narrative: paragraphs read as disconnected one-liners | p1 |
+| 3 | Points -> evidence | WEAK | Rhetoric in place of analysis: underscores, deserves a premium, franchise | p1 |
+| 4 | Evidence -> numbers | **BREAKS** | 4 argument(s) cite figures that contradict the report's own tables | p1 vs p1 |
+| 5 | Numbers -> forecast | **BREAKS** | Gross margin FY2025E 48.5% exceeds historical peak 46.2% by 2.3% | p1 |
+| 6 | Forecast -> valuation | **BREAKS** | DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 | p2 |
+| 7 | Valuation -> target, upside, rating | **BREAKS** | Stated upside 18.0% but target $260 / price $225.00 - 1 = 15.6% | p1 |
+| 8 | Counter-case | **BREAKS** | Risk section lists only 1 risk(s) in 5 words | risk section |
+
+**First break: link 4 (Evidence -> numbers).** 4 argument(s) cite figures that contradict the report's own tables _Quote:_ "revenue FY2023 quoted as Revenue | 383,285 and $385.3bn; revenue_growth FY2024 quoted as Revenue growth | 2.0% and 4%; operating_margin FY2024 quoted as Operating margin | 31.5% and 32.9%" **Fix:** Make every narrative figure match the tables before building the argument on it.
+
+Full diagnosis with every issue, quote and source: `diagnosis.md`.
+
 ## 1. Marks by question
 
 | Question | Marks | Out of | Examiner's comment |

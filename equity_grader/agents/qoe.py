@@ -77,7 +77,8 @@ class QualityOfEarningsAgent(Agent):
         if one_offs.get("tax_charge_m") and g("net_income", years[-1]) and g("shares_diluted", years[-1]):
             adj["eps_ex_one_off"] = (g("net_income", years[-1]) + one_offs["tax_charge_m"]) / g("shares_diluted", years[-1])
             adj["one_off_amount_m"] = one_offs["tax_charge_m"]
-        out = {"flags": flags, "ratios": ratios, "adjusted": adj, "one_off_keywords": one_offs.get("keywords", [])}
+        out = {"flags": flags, "ratios": ratios, "adjusted": adj, "one_off_keywords": one_offs.get("keywords", []),
+               "filing": one_offs.get("filing")}
         self.ctx.bb["qoe"] = out
         self.log("qoe", flags=[f"{f['severity']}:{f['code']}" for f in flags], adjusted=adj)
         return out
@@ -91,6 +92,8 @@ class QualityOfEarningsAgent(Agent):
         try:
             tk = ed.latest_10k(self.ctx.knowledge_date)
             text = ed.filing_text(tk["accession"], tk["doc"]) if tk else ""
+            if tk:
+                found["filing"] = {"form": tk.get("form", "10-K"), "accession": tk["accession"], "filed": tk.get("filed")}
         except Exception as e:  # network
             self.log("filing_text_unavailable", error=str(e))
             return found

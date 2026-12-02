@@ -1,6 +1,6 @@
 # How to run the equity report grader
 
-The grader is 31 agents in plain Python. The rule-based agents always run and need **no LLM**. An LLM is only used for the optional two-grader panel: a portfolio-manager grader and an editor grader, plus a tie-breaker when they disagree. You can run that panel on Claude, on a local model through Ollama, or on any OpenAI-compatible LLM.
+The grader is 32 agents in plain Python. The rule-based agents always run and need **no LLM**. An LLM is only used for the optional two-grader panel: a portfolio-manager grader and an editor grader, plus a tie-breaker when they disagree. You can run that panel on Claude, on a local model through Ollama, or on any OpenAI-compatible LLM.
 
 ## 1. Install (once)
 
@@ -38,7 +38,12 @@ The exam also checks the report against itself. In the dummy report, it catches 
 python -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --ticker AAPL --knowledge-date 2024-11-18 --out output/run1
 ```
 
-Open `output/run1/scorecard.md`. Its last section, "What could be improved", is the ranked list of fixes.
+Open `output/run1/scorecard.md`. It opens with **"Conclusion: what went wrong"**:
+- a one-paragraph verdict (main problem, the most serious single error, where the argument breaks, what fixing the top causes is worth);
+- the root causes ranked by points lost, each with where it is, what it was checked against and how to fix it;
+- the argument chain (headline > thesis > evidence > numbers > forecast > valuation > target/rating > counter-case), with each link marked holds / WEAK / BREAKS and the first break quoted.
+
+`diagnosis.md` has the same conclusion in full detail: every issue with its quote and source, and exact corrections such as "p1: '4%' should be 2.0% (revenue growth FY2024)". In full mode the sources are SEC accession numbers and XBRL tags, or the 10-K note and its sentence; in semantic mode they are the report's own tables and inputs. The scorecard's last section, "What could be improved", is the ranked list of individual fixes.
 
 | Flag | Meaning |
 |---|---|
@@ -146,6 +151,7 @@ python -m equity_grader.pipeline --report <report> --out output/<run> --panel-fi
 | `equity_grader/agents/semantics.py` | Forecast, valuation, logic, risk, tone, writing, compliance, LLM panel, red team |
 | `equity_grader/agents/presentation.py` | Presentation-only mode: report-as-data baseline, structure and logical flow |
 | `equity_grader/agents/scoring.py` | Run health, scorecard, improvement plan |
+| `equity_grader/agents/diagnosis.py` | The conclusion: root causes, sources, fixes, argument chain |
 | `equity_grader/pipeline.py` | Orchestrator, output writer, command-line interface |
 | `AGENTS.md` | Every agent's mission, inputs, outputs and built-in cross-checks |
-| `examples/` | Scorecards for the flawed and corrected dummy reports |
+| `examples/` | Scorecards and diagnoses for the flawed and corrected dummy reports, in both modes |

@@ -408,3 +408,17 @@ Turn every deduction into an actionable fix with location, estimated overall-sco
   - Uplift per finding = its share of the dimension's lost points x dimension weight
   - Sum of uplifts <= points lost
   - Every item has a location and a concrete fix
+
+### DiagnosisAgent
+Write the conclusion: group every deduction into a few root causes ranked by points lost, give each its evidence, the source it was checked against and a step-by-step fix, and trace the argument chain to show where the logic first breaks down.
+
+- **Inputs:** all findings, improvement plan (uplift per finding), verification rows, golden record + provenance, QoE flags + 10-K accession, valuation parameters, document
+- **Outputs:** verdict paragraph, root causes with evidence, sources and fixes, argument chain with first break point, diagnosis.md
+- **Source access:** none (Broker / blackboard only)
+- **Built-in cross-checks:**
+  - Every finding is assigned to exactly one root cause (none dropped)
+  - Points per cause = sum of ImprovementAgent uplifts, so causes add up to the points lost
+  - Every source cited is a filing accession/XBRL tag, a 10-K note, a vendor field or a report location - never a guess
+  - A chain link BREAKS on a critical or major finding; minor findings only make it WEAK
+  - The most serious single error (critical first) is named in the verdict even if its cause ranks lower
+  - Specific corrections quote the report's wording and the value it should be

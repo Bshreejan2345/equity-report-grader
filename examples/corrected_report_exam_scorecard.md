@@ -5,6 +5,43 @@
 - **Mark: 88.3 / 100: Distinction** (grade A)
 - Graders: rule-based only (run with --llm to add an LLM panel)
 
+## Conclusion: what went wrong
+
+Score 88.3 / 100 (Distinction). The report's call is Buy with a $260 target. The main problem: structure and flow (2 issue(s), about 3.1 points). Next: forecasts are not anchored to the company's history (2.9); the valuation does not support the price target (1.9). Most serious single error: DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 (p3). The argument first breaks at link 6, Forecast -> valuation: DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 (p3). Everything after it inherits the problem, and 1 later link(s) are also weak or broken. Fixing the top 3 cause(s) is worth about +7.9, taking the report to about 96 (Distinction).
+
+**Thesis as written:** "We initiate coverage of Apple with a Buy rating and a price target of $260, based on a DCF cross-checked with a 33x FY25E P/E."
+
+### Root causes (ranked by points lost)
+
+| # | Root cause | Points lost | Issues | Where | Checked against | How to fix |
+|---|---|---:|---:|---|---|---|
+| 1 | Structure and flow | 3.1 | 2 | body, p1 | report text (StructureFlowAgent rules); report text (WritingClarityAgent rules) | Lead with rating, target and the one-line reason; then thesis, financials, valuation, risks, disclosures. Develop each key takeaway in the body and link paragraphs with transitions. |
+| 2 | Forecasts are not anchored to the company's history | 2.9 | 5 | forecast, p1-p2, report | the report's own historical (A) columns vs its estimate (E) columns | Show the base rate (3-year growth and peak margins) next to each forecast. Bridge every step-change: units x price by segment, mix and cost drivers for margins. |
+| 3 | The valuation does not support the price target | 1.9 | 1 | p3 | the report's own valuation inputs, recomputed | Rebuild the equity bridge: PV(FCF) + PV(terminal value) = EV, then (EV + net cash) / diluted shares = target. Recompute the upside as target / price - 1 and check the rating against your own rating bands. |
+| 4 | One-sided: risks and the bear case are missing | 1.2 | 2 | risk section | report text (RiskBalanceAgent rules) | List 3-5 specific risks, each with its EPS or price-target impact. Add a bear case with its value and probability, including failure of the core thesis driver. |
+| 5 | Narrative figures do not match the numbers | 0.8 | 1 | p1 | report text (WritingClarityAgent rules) | Generate every narrative number from the model or the summary table (one source of truth). Before publishing, tie each number in the text to a table row or filing line. |
+| 6 | Data presentation and copy-editing | 0.8 | 1 | p3 | report text (WritingClarityAgent rules) | Define every non-GAAP metric and reconcile it to GAAP. Give every figure a unit, currency and period, and every table a source line. |
+| 7 | Required disclosures are missing | 0.6 | 4 | disclosures | report text (ComplianceAgent rules) | Add the missing disclosure sections from the compliance checklist. |
+| 8 | Opinions are asserted without evidence | 0.2 | 1 | p1 | report text (ToneObjectivityAgent rules) | Attach a number, source or data point to each opinion, or cut it. Cite a source for every statistic and superlative. |
+| 9 | Promotional tone | 0.2 | 1 | title | report text (ToneObjectivityAgent rules) | Replace absolutes ('no-brainer', 'will') with conditional, evidence-backed wording ('we expect ... if ...'). |
+
+### Where the logic breaks down (argument chain)
+
+| # | Link | Status | Why | Where |
+|---|---|---|---|---|
+| 1 | Headline and thesis | WEAK | Headline states a forecast/opinion as fact | title |
+| 2 | Thesis -> supporting points | WEAK | Paragraphs do not connect: few transitions between ideas | body |
+| 3 | Points -> evidence | WEAK | Rhetoric in place of analysis: underscores, franchise | p1 |
+| 4 | Evidence -> numbers | holds | no issues found |  |
+| 5 | Numbers -> forecast | WEAK | Key model assumptions (tax rate, share count / buybacks) not disclosed | report |
+| 6 | Forecast -> valuation | **BREAKS** | DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 | p3 |
+| 7 | Valuation -> target, upside, rating | holds | no issues found |  |
+| 8 | Counter-case | WEAK | Risks are not linked to the price target | risk section |
+
+**First break: link 6 (Forecast -> valuation).** DCF does not tie: (EV + net cash) / diluted shares = $192 per share, but the report states $260 _Quote:_ "EV 2,910 + net cash 50 (bn) / 15,417m shares" **Fix:** Rebuild the equity bridge (EV + net cash) / diluted shares and reconcile it to the price target.
+
+Full diagnosis with every issue, quote and source: `diagnosis.md`.
+
 ## 1. Marks by question
 
 | Question | Marks | Out of | Examiner's comment |

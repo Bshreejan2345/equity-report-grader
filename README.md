@@ -6,8 +6,10 @@ Scores a sell-side equity research report (PDF, DOCX, HTML, XML, JSON, TXT), the
 - `--mode semantic` (presentation-only exam): takes the numbers as given and marks the report like an exam script for structure, logic flow, readability, argument and data presentation. It returns marks per question and a Distinction/Merit/Pass/Fail band.
 
 - **[RUNNING.md](RUNNING.md)**: how to run it with no LLM, with Claude (VS Code or CLI), with Ollama, or with any OpenAI-compatible LLM.
-- **[AGENTS.md](AGENTS.md)**: all 31 agents, with their inputs, outputs and built-in cross-checks.
-- `examples/`: scorecards for a flawed dummy report and a corrected control version.
+Every run opens with a **conclusion**: what went wrong, the root causes ranked by points lost, the source each one was checked against, how to fix it, and the point where the report's argument first breaks down.
+
+- **[AGENTS.md](AGENTS.md)**: all 32 agents, with their inputs, outputs and built-in cross-checks.
+- `examples/`: scorecards and diagnoses for a flawed dummy report and a corrected control version, in both modes.
 - `python build_bundle.py` builds `dist/equity_grader_bundle.zip` plus `dist/ALL_SOURCE.md` (every source line in one file).
 
 ## Run it
@@ -35,7 +37,8 @@ Every run writes `panel_brief.json`, which holds the inputs the graders receive.
 
 | File | What it holds |
 |---|---|
-| `scorecard.md` | Score, grade, breakdown, reconciliation, QoE flags, claim-by-claim checks, findings, and **section 7, "What could be improved"** |
+| `scorecard.md` | Opens with **"Conclusion: what went wrong"**, then the score, grade, breakdown, reconciliation, QoE flags, claim-by-claim checks, findings, and **"What could be improved"** |
+| `diagnosis.md` | The full conclusion: each root cause with every issue, the quote from the report, the source it was checked against (SEC accession and XBRL tag, 10-K note, or the report's own table), and step-by-step fixes; plus the argument chain link by link |
 | `scorecard.json` | The same content, machine-readable |
 | `benchmark.json` | Golden record: agreed value, status, agreeing sources and confidence for each field |
 | `reconciliation_log.json` | Every break between sources, the hypotheses tested, and escalations to you |
@@ -58,7 +61,9 @@ equity_grader/
   agents/qoe.py        L2: quality of earnings from the 10-K
   agents/report.py     L3: ingestion, table/claim extraction, labeling, verification, consistency, clarity
   agents/semantics.py  L4: forecast, valuation, logic, risk/QoE, tone, writing, compliance, LLM panel, red team
+  agents/presentation.py  presentation-only mode: report-as-data baseline, structure and flow
   agents/scoring.py    L5: run health, scorecard, improvement plan
+  agents/diagnosis.py  L5: the conclusion - root causes, sources, fixes, where the logic breaks
   pipeline.py      orchestrator + report writer
 make_dummy_report.py   dummy report (with planted errors) + corrected control version
 ```

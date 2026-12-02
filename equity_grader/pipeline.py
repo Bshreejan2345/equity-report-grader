@@ -10,6 +10,7 @@ import json
 import os
 import sys
 
+from .agents.diagnosis import DiagnosisAgent, render as render_diagnosis
 from .agents.qoe import QualityOfEarningsAgent
 from .agents.reconcile import GoldenRecordAgent, ReconciliationAgent
 from .agents.report import (ClaimExtractorAgent, ClarityAgent, IngestionAgent, InternalConsistencyAgent, LabelerAgent,
@@ -31,7 +32,7 @@ ALL_AGENTS = [EntityResolutionAgent, EdgarFilingAgent, FactSetAgent, BloombergAg
               InternalConsistencyAgent, ClarityAgent,
               ForecastReasonablenessAgent, ValuationIntegrityAgent, ArgumentLogicAgent, RiskBalanceAgent, ToneObjectivityAgent,
               WritingClarityAgent, ComplianceAgent, StructureFlowAgent, LLMGraderPanelAgent, RedTeamAgent, RunHealthAgent,
-              ScorecardAgent, ImprovementAgent]
+              ScorecardAgent, ImprovementAgent, DiagnosisAgent]
 
 
 # --------------------------------------------------------------------------------------
@@ -109,7 +110,7 @@ def build_factset_fixture(ed: EdgarAdapter, kd: str, fy_ends: dict, path: str, t
 # --------------------------------------------------------------------------------------
 A4_AGENTS = (ForecastReasonablenessAgent, ValuationIntegrityAgent, ArgumentLogicAgent, RiskBalanceAgent, ToneObjectivityAgent,
              WritingClarityAgent, ComplianceAgent, StructureFlowAgent, LLMGraderPanelAgent)
-L5_AGENTS = (RedTeamAgent, RunHealthAgent, ScorecardAgent, ImprovementAgent)
+L5_AGENTS = (RedTeamAgent, RunHealthAgent, ScorecardAgent, ImprovementAgent, DiagnosisAgent)
 
 
 def run(report: str, ticker: str, kd: str, out_dir: str, use_llm: bool, backend: str = "api", model: str | None = None,
@@ -195,9 +196,14 @@ def write_outputs(ctx: RunContext) -> None:
         json.dump({f"{m}|FY{fy}": r for (m, fy), r in sorted(gr.items())}, f, indent=1)
     ctx.audit.dump(os.path.join(out, "audit_log.jsonl"))
     js = {"mode": ctx.config.get("mode"), "scorecard": sc, "health": h, "improvements": imp,
-          "verification": bb.get("verification", {}).get("rows", []), "qoe": bb.get("qoe", {}), "redteam": bb.get("redteam_notes", [])}
+          "verification": bb.get("verification", {}).get("rows", []), "qoe": bb.get("qoe", {}), "redteam": bb.get("redteam_notes", []),
+          "diagnosis": bb["diagnosis"]}
     with open(os.path.join(out, "scorecard.json"), "w", encoding="utf-8") as f:
         json.dump(js, f, indent=1, default=lambda o: o.to_dict() if hasattr(o, "to_dict") else str(o))
+    title = "Diagnosis: what went wrong, where, and how to fix it"
+    with open(os.path.join(out, "diagnosis.md"), "w", encoding="utf-8") as f:
+        f.write(f"# {title}\n\n- **Report:** `{os.path.basename(ctx.report_path)}`  \n- **Mode:** "
+                f"{'presentation-only exam' if semantic else 'data-verified'}\n\n" + "\n".join(render_diagnosis(bb["diagnosis"], full=True)) + "\n")
 
     L = []
     if semantic:
@@ -216,6 +222,9 @@ def write_outputs(ctx: RunContext) -> None:
     if h["reasons"]:
         L.append(f"- **Why provisional:** {'; '.join(h['reasons'])}")
     L.append(f"- Graders: {'rule-based + LLM panel (' + bb['llm_panel']['source'] + ')' if h['llm_panel'] else 'rule-based only (run with --llm to add an LLM panel)'}\n")
+    L.append("## Conclusion: what went wrong\n")
+    L += render_diagnosis(bb["diagnosis"])
+    L.append("")
 
     if semantic:
         L.append("## 1. Marks by question\n")

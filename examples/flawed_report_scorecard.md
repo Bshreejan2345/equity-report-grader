@@ -1,11 +1,51 @@
 # Equity report scorecard: Apple Inc. (AAPL)
 
 - **Report:** `dummy_AAPL_initiation.pdf`  
+- **Mode:** data-verified (SEC filings + vendor data + analysis)  
 - **Knowledge date (point-in-time):** 2024-11-18  
 - **Overall: 37.8 / 100, grade F**  (PROVISIONAL)
 - **Gates applied:** Critical data error (implied_upside): grade capped at C
 - **Why provisional:** report claims rely on unresolved benchmark(s): eps_diluted FY2022
 - Graders: rule-based + LLM panel (panel file dummy_AAPL_initiation_pdf)
+
+## Conclusion: what went wrong
+
+Score 37.8 / 100 (grade F). The report's call is Buy with a $260 target. The main problem: the valuation does not support the price target (5 issue(s), about 21.4 points, and it caps the grade). Next: narrative figures do not match the numbers (8.1); one-sided: risks and the bear case are missing (8.1). Most serious single error: implied_upside: report says 18.0%, benchmark 15.6% (material; target 260.0 / price 225.0 - 1 = 15.6%) (p1). The argument first breaks at link 4, Evidence -> numbers: Attributes the FY2024 eps_diluted decline to 'weaker demand in Greater China.', but the filing shows a one-time tax charge of $10,200m; ex-charge EPS was $6.75 (p1). Everything after it inherits the problem, and 4 later link(s) are also weak or broken. Fixing the top 3 cause(s) is worth about +37.6, taking the report to about 75.
+
+**Thesis as written:** "We initiate coverage of Apple with a Buy rating and a price target of $260."
+
+### Root causes (ranked by points lost)
+
+| # | Root cause | Points lost | Issues | Where | Checked against | How to fix |
+|---|---|---:|---:|---|---|---|
+| 1 | The valuation does not support the price target (caps the grade) | 21.4 | 5 | p1, p2, valuation | recomputed from the report's own target and price (price checked against the vendor close, MOCK); the report's own valuation inputs, recomputed | Make these corrections: p1: 'Implied upside: 18%' should be 15.6% (implied_upside). Rebuild the equity bridge: PV(FCF) + PV(terminal value) = EV, then (EV + net cash) / diluted shares = target. |
+| 2 | Narrative figures do not match the numbers | 8.1 | 10 | p1, p1 vs p1 | claim verification table (each figure vs the SEC filing); report text (InternalConsistencyAgent rules) | Make these corrections: p1: '4%' should be 2.0% (revenue_growth FY2024); p1: '$118.3bn' should be $108,807m (fcf FY2024, value equals cfo FY2024); p1: '32.9%' should be 31.5% (operating_margin FY2024); p1: '$385.3bn' should be $383,285m (revenue FY2023). Generate every narrative number from the model or the summary table (one source of truth). |
+| 3 | One-sided: risks and the bear case are missing | 8.1 | 9 | report, risk section | report text (RiskBalanceAgent rules); SEC 10-K accession 0000320193-24-000123, receivables | List 3-5 specific risks, each with its EPS or price-target impact. Add a bear case with its value and probability, including failure of the core thesis driver. |
+| 4 | Data presentation and copy-editing | 6.3 | 9 | p1, p2, report | report text (ClarityAgent rules); report text (WritingClarityAgent rules) | Define every non-GAAP metric and reconcile it to GAAP. Give every figure a unit, currency and period, and every table a source line. |
+| 5 | Forecasts are not anchored to the company's history | 5.6 | 5 | p1, report | company history from the golden record (SEC 10-K XBRL, reconciled with FactSet) | Show the base rate (3-year growth and peak margins) next to each forecast. Bridge every step-change: units x price by segment, mix and cost drivers for margins. |
+| 6 | The earnings story ignores a one-off item | 4.2 | 3 | p1, report | SEC 10-K accession 0000320193-24-000123, income tax note / MD&A: "The Company's effective tax rate for 2024 was higher compared to 2023 due primarily to a one-time income tax charge of $10.2 billion, net, r" | Name the one-off item and its size, citing the filing note. Show EPS excluding the item next to reported EPS. |
+| 7 | Opinions are asserted without evidence | 2.5 | 3 | p1 | report text (ArgumentLogicAgent rules); report text (ToneObjectivityAgent rules) | Attach a number, source or data point to each opinion, or cut it. Cite a source for every statistic and superlative. |
+| 8 | The cash-return claim is not backed by cash flow | 2.1 | 2 | p1, report | SEC 10-K accession 0000320193-24-000123, cash flow statement | State dividends + buybacks as a multiple of FCF for the latest year. Say how the excess is funded (net cash, debt) and for how long that can continue. |
+| 9 | Required disclosures are missing | 2.0 | 7 | disclosures | report text (ComplianceAgent rules) | Add the missing disclosure sections from the compliance checklist. |
+| 10 | Promotional tone | 1.4 | 3 | p1, title | report text (ToneObjectivityAgent rules) | Replace absolutes ('no-brainer', 'will') with conditional, evidence-backed wording ('we expect ... if ...'). |
+| 11 | Structure and flow | 0.5 | 4 | body, key takeaways, p1 | report text (WritingClarityAgent rules); report text (StructureFlowAgent rules) | Lead with rating, target and the one-line reason; then thesis, financials, valuation, risks, disclosures. Develop each key takeaway in the body and link paragraphs with transitions. |
+
+### Where the logic breaks down (argument chain)
+
+| # | Link | Status | Why | Where |
+|---|---|---|---|---|
+| 1 | Headline and thesis | WEAK | Headline states a forecast/opinion as fact | title |
+| 2 | Thesis -> supporting points | WEAK | Choppy narrative: paragraphs read as disconnected one-liners | p1 |
+| 3 | Points -> evidence | WEAK | Rhetoric in place of analysis: underscores, deserves a premium, franchise | p1 |
+| 4 | Evidence -> numbers | **BREAKS** | Attributes the FY2024 eps_diluted decline to 'weaker demand in Greater China.', but the filing shows a one-time tax charge of $10,200m; ex-charge EPS was $6.75 | p1 |
+| 5 | Numbers -> forecast | **BREAKS** | FY2025E revenue growth 9.0% is +6.8% above the 3-yr CAGR 2.2% with no quantified revenue bridge | p1 |
+| 6 | Forecast -> valuation | **BREAKS** | DCF does not tie: (EV + net cash) / diluted shares = $196 per share, but the report states $260 | p2 |
+| 7 | Valuation -> target, upside, rating | **BREAKS** | implied_upside: report says 18.0%, benchmark 15.6% (material; target 260.0 / price 225.0 - 1 = 15.6%) | p1 |
+| 8 | Counter-case | **BREAKS** | Risk section lists only 1 risk(s) in 5 words | risk section |
+
+**First break: link 4 (Evidence -> numbers).** Attributes the FY2024 eps_diluted decline to 'weaker demand in Greater China.', but the filing shows a one-time tax charge of $10,200m; ex-charge EPS was $6.75 _Quote:_ "EPS declined to $6.08 in FY24 due to weaker demand in Greater China." **Fix:** Attribute the decline to the one-off charge and show EPS ex-charge.
+
+Full diagnosis with every issue, quote and source: `diagnosis.md`.
 
 ## 1. Score breakdown
 
@@ -27,6 +67,7 @@
 | tone | 35.0 | 4 |
 | writing | 49.0 | 3 |
 | compliance | 32.5 | 3 |
+| structure (info only in this mode) | 87 | 0 |
 
 ## 2. Data reconciliation (EDGAR vs FactSet-MOCK)
 
@@ -133,7 +174,7 @@ Accuracy caps: material error in EPS / valuation input: cap 50
 - [minor] 1 table(s) without a 'Source:' line (p2).
 - [minor] Inconsistent decimals in rows: Diluted EPS (p1).
 - [minor] EBITDA / FCF used without definitions (report).
-- [minor] Fiscal calendar not stated (company has a non-December, 52/53-week year) (report).
+- [minor] Fiscal calendar not stated (fiscal year end / 52-53 week convention) (report).
 - [major] revenue FY2023 quoted as Revenue | 383,285 and $385.3bn (p1 vs p1). _Evidence:_ "Revenue | 383,285 || Revenue was $385.3bn in FY23 before returning to growth."
 - [major] revenue_growth FY2024 quoted as Revenue growth | 2.0% and 4% (p1 vs p1). _Evidence:_ "Revenue growth | 2.0% || Revenue grew 4% to $391.0bn in FY24, while gross margin expanded to 46.2% in FY24."
 - [major] operating_margin FY2024 quoted as Operating margin | 31.5% and 32.9% (p1 vs p1). _Evidence:_ "Operating margin | 31.5% || Operating margin reached 32.9% in FY24."
@@ -194,6 +235,10 @@ Accuracy caps: material error in EPS / valuation input: cap 50
 - [minor] Missing: investment-banking / compensation disclosure (disclosures). _Evidence:_ "not found in disclosures"
 - [minor] Missing: price / rating history (disclosures). _Evidence:_ "not found in disclosures"
 - [minor] Missing: valuation-method and risks-to-target statement (disclosures). _Evidence:_ "not found in disclosures"
+
+**structure** (87)
+- [minor] Paragraphs do not connect: few transitions between ideas (body). _Evidence:_ "0 of 11 paragraphs open with a link to the previous idea"
+- [minor] 1 key takeaway(s) are never developed in the body (key takeaways). _Evidence:_ "EPS declined to $6.08 in FY24 due to weaker demand in Greater China."
 
 **LLM panel** (panel file dummy_AAPL_initiation_pdf; quotes rejected: 0)
 
@@ -259,7 +304,7 @@ Fixing the P1 items is worth about **+23.7 points** (about 61.5 / grade D, once 
 | 38 | P2 | risk | +0.7 | medium | Only 2/22 sentences acknowledge risks or negatives (one-sided) | report | Balance the narrative: give the counter-argument for each thesis point. |
 | 39 | P2 | tone | +0.7 | low | One-sided: almost no counter-arguments or conditions that would invalidate the thesis | report | Pair each thesis point with what would prove it wrong. |
 | 40 | P2 | accuracy | +0.6 | medium | revenue FY2023: report says $385,300m, benchmark $383,285m (minor; off by 0.5%) | p1 | Tie the figure to the 10-K and cite the source/page. |
-| 41 | P2 | clarity | +0.6 | low | Fiscal calendar not stated (company has a non-December, 52/53-week year) | report | State the fiscal year end (e.g. 'FY ends last Saturday of September'). |
+| 41 | P2 | clarity | +0.6 | low | Fiscal calendar not stated (fiscal year end / 52-53 week convention) | report | State the fiscal year end (e.g. 'FY ends last Saturday of September'). |
 | 42 | P2 | compliance | +0.6 | low | Missing: analyst certification | disclosures | Add the analyst certification section. |
 | 43 | P2 | accuracy | +0.5 | medium | fcf FY2024: report says $118,300m, benchmark $108,807m (label_error; value equals cfo FY2024) | p1 | Relabel or replace the figure: it is cfo FY2024, not fcf. |
 | 44 | P2 | tone | +0.5 | low | Rhetoric in place of analysis: underscores, deserves a premium, franchise | p1 | Replace adjectives with the number that supports them. |
@@ -278,6 +323,8 @@ Fixing the P1 items is worth about **+23.7 points** (about 61.5 / grade D, once 
 | 57 | P3 | compliance | +0.1 | low | Missing: distribution of ratings | disclosures | Add the distribution of ratings section. |
 | 58 | P3 | compliance | +0.1 | low | Missing: price / rating history | disclosures | Add the price / rating history section. |
 | 59 | P3 | compliance | +0.1 | low | Missing: valuation-method and risks-to-target statement | disclosures | Add the valuation-method and risks-to-target statement section. |
+| 60 | P3 | structure | +0.0 | medium | Paragraphs do not connect: few transitions between ideas | body | Open paragraphs with a link ('As a result…', 'However…', 'This matters because…'). |
+| 61 | P3 | structure | +0.0 | medium | 1 key takeaway(s) are never developed in the body | key takeaways | Give every summary point its own supporting paragraph later in the report. |
 
 **Quick wins (low effort):** Add a GAAP-to-adjusted reconciliation table. (+1.2); Define EBITDA and FCF (e.g. FCF = CFO - capex). (+1.2); Add a source line (company filings / estimates) under every table and chart. (+1.0); Replace absolutes with probabilistic, evidence-backed wording. (+0.9); State that EPS is GAAP diluted (or define the adjustment). (+0.8); Use one number per metric/period throughout; tie text to the summary table. (+0.8)
 

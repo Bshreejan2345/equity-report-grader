@@ -1,10 +1,50 @@
 # Equity report scorecard: Apple Inc. (AAPL)
 
 - **Report:** `dummy_AAPL_initiation_corrected.pdf`  
+- **Mode:** data-verified (SEC filings + vendor data + analysis)  
 - **Knowledge date (point-in-time):** 2024-11-18  
 - **Overall: 82.8 / 100, grade B**  (PROVISIONAL)
 - **Why provisional:** report claims rely on unresolved benchmark(s): eps_diluted FY2022
 - Graders: rule-based + LLM panel (panel file dummy_AAPL_initiation_corrected_pdf)
+
+## Conclusion: what went wrong
+
+Score 82.8 / 100 (grade B). The report's call is Buy with a $260 target. The main problem: the cash-return claim is not backed by cash flow (2 issue(s), about 4.1 points). Next: the valuation does not support the price target (4.1); forecasts are not anchored to the company's history (3.9). Most serious single error: DCF does not tie: (EV + net cash) / diluted shares = $196 per share, but the report states $260 (p3). The argument first breaks at link 4, Evidence -> numbers: Claims FCF funds shareholder returns, but dividends + buybacks were 1.01x FCF in FY2024 (p1). Everything after it inherits the problem, and 3 later link(s) are also weak or broken. Fixing the top 3 cause(s) is worth about +12.1, taking the report to about 95.
+
+**Thesis as written:** "We initiate coverage of Apple with a Buy rating and a price target of $260, based on a DCF cross-checked with a 33x FY25E P/E."
+
+### Root causes (ranked by points lost)
+
+| # | Root cause | Points lost | Issues | Where | Checked against | How to fix |
+|---|---|---:|---:|---|---|---|
+| 1 | The cash-return claim is not backed by cash flow | 4.1 | 2 | p1, report | SEC 10-K accession 0000320193-24-000123, cash flow statement | State dividends + buybacks as a multiple of FCF for the latest year. Say how the excess is funded (net cash, debt) and for how long that can continue. |
+| 2 | The valuation does not support the price target | 4.1 | 1 | p3 | the report's own valuation inputs, recomputed | Rebuild the equity bridge: PV(FCF) + PV(terminal value) = EV, then (EV + net cash) / diluted shares = target. Recompute the upside as target / price - 1 and check the rating against your own rating bands. |
+| 3 | Forecasts are not anchored to the company's history | 3.9 | 5 | forecast, p1-p2, report | company history from the golden record (SEC 10-K XBRL, reconciled with FactSet) | Show the base rate (3-year growth and peak margins) next to each forecast. Bridge every step-change: units x price by segment, mix and cost drivers for margins. |
+| 4 | One-sided: risks and the bear case are missing | 1.6 | 2 | risk section | report text (RiskBalanceAgent rules) | List 3-5 specific risks, each with its EPS or price-target impact. Add a bear case with its value and probability, including failure of the core thesis driver. |
+| 5 | The earnings story ignores a one-off item | 0.9 | 1 | p1-p2 | SEC 10-K accession 0000320193-24-000123, income tax note / MD&A: "The Company's effective tax rate for 2024 was higher compared to 2023 due primarily to a one-time income tax charge of $10.2 billion, net, r" | Name the one-off item and its size, citing the filing note. Show EPS excluding the item next to reported EPS. |
+| 6 | Required disclosures are missing | 0.9 | 4 | disclosures | report text (ComplianceAgent rules) | Add the missing disclosure sections from the compliance checklist. |
+| 7 | Opinions are asserted without evidence | 0.4 | 1 | p1 | report text (ToneObjectivityAgent rules) | Attach a number, source or data point to each opinion, or cut it. Cite a source for every statistic and superlative. |
+| 8 | Promotional tone | 0.4 | 1 | title | report text (ToneObjectivityAgent rules) | Replace absolutes ('no-brainer', 'will') with conditional, evidence-backed wording ('we expect ... if ...'). |
+| 9 | Structure and flow | 0.4 | 2 | body, p1 | report text (WritingClarityAgent rules); report text (StructureFlowAgent rules) | Lead with rating, target and the one-line reason; then thesis, financials, valuation, risks, disclosures. Develop each key takeaway in the body and link paragraphs with transitions. |
+| 10 | Narrative figures do not match the numbers | 0.2 | 1 | p1 | report text (WritingClarityAgent rules) | Generate every narrative number from the model or the summary table (one source of truth). Before publishing, tie each number in the text to a table row or filing line. |
+| 11 | Data presentation and copy-editing | 0.2 | 1 | p3 | report text (WritingClarityAgent rules) | Define every non-GAAP metric and reconcile it to GAAP. Give every figure a unit, currency and period, and every table a source line. |
+
+### Where the logic breaks down (argument chain)
+
+| # | Link | Status | Why | Where |
+|---|---|---|---|---|
+| 1 | Headline and thesis | WEAK | Headline states a forecast/opinion as fact | title |
+| 2 | Thesis -> supporting points | WEAK | Paragraphs do not connect: few transitions between ideas | body |
+| 3 | Points -> evidence | WEAK | Rhetoric in place of analysis: underscores, franchise | p1 |
+| 4 | Evidence -> numbers | **BREAKS** | Claims FCF funds shareholder returns, but dividends + buybacks were 1.01x FCF in FY2024 | p1 |
+| 5 | Numbers -> forecast | **BREAKS** | FY2025E EPS growth is +28% on GAAP FY2024 but +16% on the adjusted base ($6.75); the report never separates normalisation from operating growth | p1-p2 |
+| 6 | Forecast -> valuation | **BREAKS** | DCF does not tie: (EV + net cash) / diluted shares = $196 per share, but the report states $260 | p3 |
+| 7 | Valuation -> target, upside, rating | holds | no issues found |  |
+| 8 | Counter-case | **BREAKS** | QoE flag not addressed: Dividends + buybacks = 1.01x FCF (funded partly from balance sheet) | report |
+
+**First break: link 4 (Evidence -> numbers).** Claims FCF funds shareholder returns, but dividends + buybacks were 1.01x FCF in FY2024 _Quote:_ "Free cash flow of $108.8bn in FY24 (operating cash flow of $118.3bn less capex of $9.4bn) funds buybacks and dividends." **Fix:** Say returns exceeded FCF and were partly funded from the balance sheet; discuss sustainability.
+
+Full diagnosis with every issue, quote and source: `diagnosis.md`.
 
 ## 1. Score breakdown
 
@@ -26,6 +66,7 @@
 | tone | 78.5 | 4 |
 | writing | 74.5 | 3 |
 | compliance | 69.5 | 3 |
+| structure (info only in this mode) | 92 | 0 |
 
 ## 2. Data reconciliation (EDGAR vs FactSet-MOCK)
 
@@ -156,6 +197,9 @@ Field status: EXPLAINED_VARIANCE 10, MATCH 124, MATCH_AFTER_NORMALIZATION 11, UN
 - [minor] Missing: price / rating history (disclosures). _Evidence:_ "not found in disclosures"
 - [minor] Missing: valuation-method and risks-to-target statement (disclosures). _Evidence:_ "not found in disclosures"
 
+**structure** (92)
+- [minor] Paragraphs do not connect: few transitions between ideas (body). _Evidence:_ "0 of 17 paragraphs open with a link to the previous idea"
+
 **LLM panel** (panel file dummy_AAPL_initiation_corrected_pdf; quotes rejected: 0)
 
 | Dimension | Rule-based | PM grader | Editor grader | Blended |
@@ -200,10 +244,11 @@ Fixing the P1 items is worth about **+8.2 points** (about 91.0 / grade A, once a
 | 18 | P3 | writing | +0.2 | low | Table captions stacked: a caption is not directly above its table | p3 | Place each caption immediately above its own table. |
 | 19 | P3 | compliance | +0.1 | low | Missing: price / rating history | disclosures | Add the price / rating history section. |
 | 20 | P3 | compliance | +0.1 | low | Missing: valuation-method and risks-to-target statement | disclosures | Add the valuation-method and risks-to-target statement section. |
+| 21 | P3 | structure | +0.0 | medium | Paragraphs do not connect: few transitions between ideas | body | Open paragraphs with a link ('As a result…', 'However…', 'This matters because…'). |
 
 **Quick wins (low effort):** Replace adjectives with the number that supports them. (+0.4); Make the headline a view, not a certainty (e.g. 'We see an AI-led upgrade cycle'). (+0.4); Discuss periods in order (prior year, then current year, then forecasts). (+0.4); Add the named analyst / contact section. (+0.3); Add the investment-banking / compensation disclosure section. (+0.3); Make the figures foot or note that totals differ due to rounding. (+0.2)
 
-**What is already working:** accuracy, clarity
+**What is already working:** clarity, accuracy
 
 **Data questions for you (from the source agents):**
 - eps_diluted FY2022: Do you accept the filing value 6.11 for eps_diluted FY2022 as the benchmark, or do you have a source explaining the vendor's 6.15?
