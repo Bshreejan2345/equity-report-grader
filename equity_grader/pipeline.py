@@ -8,12 +8,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 
 from .agents.qoe import QualityOfEarningsAgent
 from .agents.reconcile import GoldenRecordAgent, ReconciliationAgent
 from .agents.report import (ClaimExtractorAgent, ClarityAgent, IngestionAgent, InternalConsistencyAgent, LabelerAgent,
                             TableExtractorAgent, VerifierAgent)
-from .agents.scoring import COMPONENTS, DIM_WEIGHTS, ImprovementAgent, RunHealthAgent, ScorecardAgent
+from .agents.presentation import ReportBaselineAgent, StructureFlowAgent
+from .agents.scoring import (COMPONENTS, DIM_WEIGHTS, EXAM_WEIGHTS, ImprovementAgent, RunHealthAgent, ScorecardAgent,
+                             exam_band)
 from .agents.semantics import (ArgumentLogicAgent, ComplianceAgent, ForecastReasonablenessAgent, LLMGraderPanelAgent,
                                RedTeamAgent, RiskBalanceAgent, ToneObjectivityAgent, ValuationIntegrityAgent,
                                WritingClarityAgent)
@@ -24,9 +27,11 @@ from .metrics import METRICS
 
 ALL_AGENTS = [EntityResolutionAgent, EdgarFilingAgent, FactSetAgent, BloombergAgent, CapIQAgent, SelfCheckAgent, MarketDataAgent,
               ReconciliationAgent, GoldenRecordAgent, QualityOfEarningsAgent,
-              IngestionAgent, TableExtractorAgent, ClaimExtractorAgent, LabelerAgent, VerifierAgent, InternalConsistencyAgent, ClarityAgent,
+              IngestionAgent, TableExtractorAgent, ReportBaselineAgent, ClaimExtractorAgent, LabelerAgent, VerifierAgent,
+              InternalConsistencyAgent, ClarityAgent,
               ForecastReasonablenessAgent, ValuationIntegrityAgent, ArgumentLogicAgent, RiskBalanceAgent, ToneObjectivityAgent,
-              WritingClarityAgent, ComplianceAgent, LLMGraderPanelAgent, RedTeamAgent, RunHealthAgent, ScorecardAgent, ImprovementAgent]
+              WritingClarityAgent, ComplianceAgent, StructureFlowAgent, LLMGraderPanelAgent, RedTeamAgent, RunHealthAgent,
+              ScorecardAgent, ImprovementAgent]
 
 
 # --------------------------------------------------------------------------------------
@@ -102,8 +107,16 @@ def build_factset_fixture(ed: EdgarAdapter, kd: str, fy_ends: dict, path: str, t
 
 
 # --------------------------------------------------------------------------------------
+A4_AGENTS = (ForecastReasonablenessAgent, ValuationIntegrityAgent, ArgumentLogicAgent, RiskBalanceAgent, ToneObjectivityAgent,
+             WritingClarityAgent, ComplianceAgent, StructureFlowAgent, LLMGraderPanelAgent)
+L5_AGENTS = (RedTeamAgent, RunHealthAgent, ScorecardAgent, ImprovementAgent)
+
+
 def run(report: str, ticker: str, kd: str, out_dir: str, use_llm: bool, backend: str = "api", model: str | None = None,
-        effort: str = "medium", panel_file: str | None = None, base_url: str | None = None) -> dict:
+        effort: str = "medium", panel_file: str | None = None, base_url: str | None = None, mode: str = "full") -> dict:
+    """mode 'full'     : data-verified - SEC filings + vendor data are reconciled and every figure is checked.
+       mode 'semantic' : presentation-only exam - the report's numbers are taken as given; only how it presents and
+                         argues is marked. No external data is read, so any company/market works."""
     os.makedirs(out_dir, exist_ok=True)
     cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cache")
     audit = AuditLog()
@@ -112,7 +125,18 @@ def run(report: str, ticker: str, kd: str, out_dir: str, use_llm: bool, backend:
     llm = LLM(use_llm, backend, model, effort, panel_file, base_url)
     if use_llm and not llm.enabled:
         print(f"WARNING: LLM panel disabled - {llm.error}")
-    ctx = RunContext(ticker, kd, report, out_dir, audit, broker, bb, llm)
+    ctx = RunContext(ticker, kd, report, out_dir, audit, broker, bb, llm, config={"mode": mode})
+    audit.log("orchestrator", "mode", {"mode": mode})
+
+    if mode == "semantic":
+        for cls in (IngestionAgent, TableExtractorAgent, ReportBaselineAgent, ClaimExtractorAgent, LabelerAgent,
+                    InternalConsistencyAgent, ClarityAgent):
+            cls(ctx).run()
+        for cls in A4_AGENTS + L5_AGENTS:
+            cls(ctx).run()
+        write_outputs(ctx)
+        return bb["scorecard"]
+
     ed = EdgarAdapter(cache)
     broker.register_source("edgar", ed)
 
@@ -134,12 +158,8 @@ def run(report: str, ticker: str, kd: str, out_dir: str, use_llm: bool, backend:
     # L3
     for cls in (IngestionAgent, TableExtractorAgent, ClaimExtractorAgent, LabelerAgent, VerifierAgent, InternalConsistencyAgent, ClarityAgent):
         cls(ctx).run()
-    # L4
-    for cls in (ForecastReasonablenessAgent, ValuationIntegrityAgent, ArgumentLogicAgent, RiskBalanceAgent, ToneObjectivityAgent,
-                WritingClarityAgent, ComplianceAgent, LLMGraderPanelAgent):
-        cls(ctx).run()
-    # L5
-    for cls in (RedTeamAgent, RunHealthAgent, ScorecardAgent, ImprovementAgent):
+    # L4 + L5
+    for cls in A4_AGENTS + L5_AGENTS:
         cls(ctx).run()
 
     # isolation proof: a report agent must not be able to read a source
@@ -169,30 +189,51 @@ def _fmt(metric, v):
 def write_outputs(ctx: RunContext) -> None:
     bb, out = ctx.bb, ctx.out_dir
     sc, imp, h = bb["scorecard"], bb["improvements"], bb["health"]
+    semantic = ctx.config.get("mode") == "semantic"
     gr = bb["golden_record"]
     with open(os.path.join(out, "benchmark.json"), "w", encoding="utf-8") as f:
         json.dump({f"{m}|FY{fy}": r for (m, fy), r in sorted(gr.items())}, f, indent=1)
-    rec = bb["reconciliation"]
-    with open(os.path.join(out, "reconciliation_log.json"), "w", encoding="utf-8") as f:
-        json.dump({"rounds": rec["rounds"], "escalations": rec["escalations"],
-                   "breaks": {f"{k[0]}|FY{k[1]}": v for k, v in rec["status"].items() if v["status"] != "MATCH"}}, f, indent=1, default=str)
     ctx.audit.dump(os.path.join(out, "audit_log.jsonl"))
-    js = {"scorecard": sc, "health": h, "improvements": imp, "verification": bb["verification"]["rows"],
-          "qoe": bb["qoe"], "redteam": bb.get("redteam_notes", [])}
+    js = {"mode": ctx.config.get("mode"), "scorecard": sc, "health": h, "improvements": imp,
+          "verification": bb.get("verification", {}).get("rows", []), "qoe": bb.get("qoe", {}), "redteam": bb.get("redteam_notes", [])}
     with open(os.path.join(out, "scorecard.json"), "w", encoding="utf-8") as f:
         json.dump(js, f, indent=1, default=lambda o: o.to_dict() if hasattr(o, "to_dict") else str(o))
 
     L = []
-    ent = bb["entity"]
-    L.append(f"# Equity report scorecard: {ent['name']} ({ctx.ticker})\n")
-    L.append(f"- **Report:** `{os.path.basename(ctx.report_path)}`  \n- **Knowledge date (point-in-time):** {ctx.knowledge_date}  ")
-    L.append(f"- **Overall: {sc['overall']} / 100, grade {sc['grade']}**" + ("  (PROVISIONAL)" if sc["provisional"] else ""))
+    if semantic:
+        L.append(f"# Analyst report exam: presentation-only marking\n")
+        L.append(f"- **Script:** `{os.path.basename(ctx.report_path)}`  \n- **Mode:** presentation only. The report's numbers are "
+                 "taken as given; nothing is checked against filings or vendors.  ")
+        L.append(f"- **Mark: {sc['overall']} / 100: {sc['band']}** (grade {sc['grade']})" + ("  (PROVISIONAL)" if sc["provisional"] else ""))
+    else:
+        ent = bb["entity"]
+        L.append(f"# Equity report scorecard: {ent['name']} ({ctx.ticker})\n")
+        L.append(f"- **Report:** `{os.path.basename(ctx.report_path)}`  \n- **Mode:** data-verified (SEC filings + vendor data + analysis)  ")
+        L.append(f"- **Knowledge date (point-in-time):** {ctx.knowledge_date}  ")
+        L.append(f"- **Overall: {sc['overall']} / 100, grade {sc['grade']}**" + ("  (PROVISIONAL)" if sc["provisional"] else ""))
     if sc["gates"]:
         L.append(f"- **Gates applied:** {'; '.join(sc['gates'])}")
     if h["reasons"]:
         L.append(f"- **Why provisional:** {'; '.join(h['reasons'])}")
-    L.append(f"- Graders: {'rule-based + LLM panel (' + bb['llm_panel']['source'] + ')' if h['llm_panel'] else 'rule-based only (run with --llm to add the Claude panel)'}\n")
+    L.append(f"- Graders: {'rule-based + LLM panel (' + bb['llm_panel']['source'] + ')' if h['llm_panel'] else 'rule-based only (run with --llm to add an LLM panel)'}\n")
 
+    if semantic:
+        L.append("## 1. Marks by question\n")
+        L.append("| Question | Marks | Out of | Examiner's comment |\n|---|---:|---:|---|")
+        for m in sc["marks"]:
+            L.append(f"| {m['question']} | {m['awarded']} | {m['available']:g} | {m['comment'][:220]} |")
+        L.append(f"| **Total** | **{sc['overall']}** | **100** | **{sc['band']}** |")
+        L.append("\nBands: Distinction 85+, Merit 70-84, Pass 55-69, Fail below 55.\n")
+        L.append("| Dimension | Score (0-100) | Marks weight |\n|---|---:|---:|")
+        for d, w in EXAM_WEIGHTS.items():
+            L.append(f"| {d} | {sc['dimensions'].get(d, 'n/a')} | {w:g} |")
+        _write_tail(ctx, L, start=2)
+        return
+
+    rec = bb["reconciliation"]
+    with open(os.path.join(out, "reconciliation_log.json"), "w", encoding="utf-8") as f:
+        json.dump({"rounds": rec["rounds"], "escalations": rec["escalations"],
+                   "breaks": {f"{k[0]}|FY{k[1]}": v for k, v in rec["status"].items() if v["status"] != "MATCH"}}, f, indent=1, default=str)
     L.append("## 1. Score breakdown\n")
     L.append("| Component | Score | Max |\n|---|---:|---:|")
     for name in COMPONENTS:
@@ -200,6 +241,8 @@ def write_outputs(ctx: RunContext) -> None:
     L.append("\n| Dimension | Score (0-100) | Weight |\n|---|---:|---:|")
     for d, w in DIM_WEIGHTS.items():
         L.append(f"| {d} | {sc['dimensions'].get(d, 'n/a')} | {w} |")
+    if "structure" in bb["a4"]:
+        L.append(f"| structure (info only in this mode) | {bb['a4']['structure']['score']} | 0 |")
 
     L.append("\n## 2. Data reconciliation (EDGAR vs FactSet-MOCK)\n")
     counts = {}
@@ -238,8 +281,19 @@ def write_outputs(ctx: RunContext) -> None:
     if bb["verification"]["caps"]:
         L.append(f"\nAccuracy caps: {'; '.join(bb['verification']['caps'])}")
 
-    L.append("\n## 5. Findings by dimension\n")
-    groups = {"accuracy": bb["verification"]["findings"], "clarity": bb["clarity"]["findings"]}
+    _write_tail(ctx, L, start=5)
+
+
+def _write_tail(ctx: RunContext, L: list, start: int) -> None:
+    """Shared end of the scorecard: findings, LLM panel, assurance, improvement plan."""
+    bb, out = ctx.bb, ctx.out_dir
+    sc, imp, h = bb["scorecard"], bb["improvements"], bb["health"]
+    semantic = ctx.config.get("mode") == "semantic"
+    n = start
+    L.append(f"\n## {n}. Findings by dimension\n")
+    groups = {"clarity": bb["clarity"]["findings"]}
+    if not semantic:
+        groups = {"accuracy": bb["verification"]["findings"], **groups}
     groups.update({d: r["findings"] for d, r in bb["a4"].items()})
     for d, fs in groups.items():
         if not fs:
@@ -258,15 +312,20 @@ def write_outputs(ctx: RunContext) -> None:
             raw = p["raw"].get(d, {})
             L.append(f"| {d} | {v['rule_based']} | {raw.get('pm', '-')} | {raw.get('editor', '-')} | {sc['dimensions'][d]} |")
 
-    L.append("\n## 6. Assurance\n")
+    L.append(f"\n## {n + 1}. Assurance\n")
     L.append(f"- Red team: {'; '.join(bb.get('redteam_notes', [])) or 'no adjustments'}")
-    L.append(f"- Run health: numeric coverage {h['numeric_coverage']:.0%}, source agreement {h['source_agreement']:.0%}, "
-             f"unresolved fields {h['unresolved_fields']}, LLM panel {'on' if h['llm_panel'] else 'off'}")
-    L.append("- Source isolation: verified at run end (report agents denied direct source access; see audit_log.jsonl)")
+    if semantic:
+        L.append(f"- Run health: numeric coverage {h['numeric_coverage']:.0%}, LLM panel {'on' if h['llm_panel'] else 'off'}")
+        L.append("- No external data was read in this mode (see audit_log.jsonl)")
+    else:
+        L.append(f"- Run health: numeric coverage {h['numeric_coverage']:.0%}, source agreement {h['source_agreement']:.0%}, "
+                 f"unresolved fields {h['unresolved_fields']}, LLM panel {'on' if h['llm_panel'] else 'off'}")
+        L.append("- Source isolation: verified at run end (report agents denied direct source access; see audit_log.jsonl)")
 
-    L.append("\n## 7. What could be improved\n")
-    L.append(f"Fixing the P1 items is worth about **+{imp['p1_uplift']} points** "
-             f"(about {imp['potential_after_p1']} / grade {imp['potential_grade']}, once any grade cap is lifted).\n")
+    L.append(f"\n## {n + 2}. What could be improved\n")
+    pot = f"about {imp['potential_after_p1']} / {exam_band(imp['potential_after_p1'])}" if semantic else \
+        f"about {imp['potential_after_p1']} / grade {imp['potential_grade']}, once any grade cap is lifted"
+    L.append(f"Fixing the P1 items is worth about **+{imp['p1_uplift']} {'marks' if semantic else 'points'}** ({pot}).\n")
     L.append("| # | Priority | Dimension | Est. uplift | Effort | Issue | Where | Fix |\n|---|---|---|---:|---|---|---|---|")
     for i, it in enumerate(imp["items"], 1):
         up = f"+{it['uplift']:.1f}" if it["uplift"] is not None else "cap"
@@ -307,6 +366,10 @@ def write_agents_doc(path: str) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Multi-agent equity research report grader")
     ap.add_argument("--report")
+    ap.add_argument("--mode", choices=["full", "semantic"], default=None,
+                    help="full: verify every figure against SEC filings + vendor data, then judge the analysis; "
+                         "semantic: presentation-only exam - take the numbers as given and mark structure, logic, "
+                         "readability and argument. Asked interactively if omitted.")
     ap.add_argument("--ticker", default="AAPL")
     ap.add_argument("--knowledge-date", default="2024-11-18", help="report publication date (point-in-time data)")
     ap.add_argument("--out", default="output")
@@ -326,8 +389,21 @@ def main() -> None:
         return
     if not a.report:
         ap.error("--report is required")
-    sc = run(a.report, a.ticker, a.knowledge_date, a.out, a.llm, a.llm_backend, a.llm_model, a.llm_effort, a.panel_file, a.llm_base_url)
-    print(f"Overall {sc['overall']} / 100, grade {sc['grade']}{' (provisional)' if sc['provisional'] else ''}")
+    mode = a.mode
+    if mode is None:
+        if sys.stdin.isatty():
+            print("How should the report be judged?\n"
+                  "  1) Data-verified: check every figure against SEC filings + vendor data, then judge the analysis\n"
+                  "  2) Presentation-only exam: take the numbers as given; mark structure, logic, readability, argument")
+            mode = "semantic" if input("Choose 1 or 2 [1]: ").strip() == "2" else "full"
+        else:
+            mode = "full"
+    sc = run(a.report, a.ticker, a.knowledge_date, a.out, a.llm, a.llm_backend, a.llm_model, a.llm_effort, a.panel_file,
+             a.llm_base_url, mode)
+    if mode == "semantic":
+        print(f"Exam mark {sc['overall']} / 100: {sc['band']} (grade {sc['grade']}){' (provisional)' if sc['provisional'] else ''}")
+    else:
+        print(f"Overall {sc['overall']} / 100, grade {sc['grade']}{' (provisional)' if sc['provisional'] else ''}")
     print(f"Outputs in {os.path.abspath(a.out)}")
 
 

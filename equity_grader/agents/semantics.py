@@ -234,6 +234,14 @@ class ValuationIntegrityAgent(A4Agent):
         price = vp.get("current_price", {}).get("value") or md.get("price")
         pt = vp["price_target"]["value"]
         implied = pt / price - 1 if price else None
+        # presentation-only mode has no data verifier, so the report's own upside arithmetic is checked here
+        if self.ctx.config.get("mode") == "semantic" and implied is not None and "upside" in vp:
+            checks += 1
+            stated = vp["upside"]["value"] / 100
+            if abs(stated - implied) > 0.006:
+                add("critical" if abs(stated - implied) > 0.02 else "minor", 20 if abs(stated - implied) > 0.02 else 5,
+                    f"Stated upside {stated:.1%} but target ${pt:,.0f} / price ${price:,.2f} - 1 = {implied:.1%}",
+                    "Recompute the upside from the stated target and price.", "upside")
         rating = (vp.get("rating", {}).get("value") or "").lower()
         thr = vp.get("buy_threshold", {}).get("value", 0.10)
         checks += 1
@@ -291,6 +299,10 @@ class ValuationIntegrityAgent(A4Agent):
                     "Fix the DCF table so its components add up.")
             shares = self.ctx.bb.get("market", {}).get("shares_out_m") or (self.history("shares_diluted") or {0: None}).get(
                 max(self.history("shares_diluted") or {0: None}))
+            if not shares:  # report-only fallback: diluted shares implied by its own net income / EPS
+                ni, eps = self.history("net_income"), self.history("eps_diluted")
+                y = max(set(ni) & set(eps), default=None)
+                shares = ni[y] / eps[y] if y and eps[y] else None
             if ev and nc is not None and shares:
                 implied = (ev + nc) * scale / shares
                 stated = ps or pt
@@ -395,6 +407,14 @@ class ArgumentLogicAgent(A4Agent):
                                           message=f"Attributes the FY{fy} {m} decline to '{d['cause'][:60]}', but the filing shows a one-time tax charge "
                                                   f"of ${adj.get('one_off_amount_m', 0):,.0f}m; ex-charge EPS was ${adj.get('eps_ex_one_off', 0):.2f}",
                                           fix="Attribute the decline to the one-off charge and show EPS ex-charge."))
+        # presentation-only mode: arguments that contradict the report's OWN tables
+        if self.ctx.config.get("mode") == "semantic":
+            conf = [x for x in self.ctx.bb.get("consistency_findings", []) if "quoted as" in x.message or "own table" in x.message]
+            if conf:
+                f.append(self.finding(dimension=self.DIMENSION, severity="major", deduction=min(20, 5 * len(conf)),
+                                      location=conf[0].location, evidence="; ".join(x.message for x in conf[:3])[:200],
+                                      message=f"{len(conf)} argument(s) cite figures that contradict the report's own tables",
+                                      fix="Make every narrative figure match the tables before building the argument on it."))
         # argument built on misstated figures (narrative claims the verifier graded wrong)
         bad = [r for r in self.ctx.bb.get("verification", {}).get("rows", [])
                if r["kind"] == "text" and r["grade"] in ("material", "label_error", "minor")]
@@ -755,10 +775,13 @@ class LLMGraderPanelAgent(A4Agent):
     OUTPUTS = ["LLM scores per dimension", "verified evidence quotes", "extra improvement ideas"]
     CROSS_CHECKS = ["Quotes must appear verbatim in the report or the score is discarded",
                     "Grader disagreement >15 -> adjudicator call", "Runs only when an API credential is available"]
-    DIMS = ["forecast", "valuation", "logic", "risk", "tone", "writing", "compliance"]
+    DIMS_FULL = ["forecast", "valuation", "logic", "risk", "tone", "writing", "compliance"]
+    DIMS_SEMANTIC = ["structure", "logic", "writing", "clarity", "forecast", "valuation", "risk", "tone", "compliance"]
 
     def run(self) -> dict:
         llm = self.ctx.llm
+        semantic = self.ctx.config.get("mode") == "semantic"
+        self.DIMS = self.DIMS_SEMANTIC if semantic else self.DIMS_FULL
         schema = {"type": "object", "additionalProperties": False, "required": ["dimensions"],
                   "properties": {"dimensions": {"type": "array", "items": {
                       "type": "object", "additionalProperties": False,
@@ -778,6 +801,22 @@ class LLMGraderPanelAgent(A4Agent):
                   "as evidence, the issues, and concrete improvements.")
         personas = {"pm": "You are a skeptical buy-side portfolio manager grading sell-side equity research.",
                     "editor": "You are a research editor and compliance reviewer grading sell-side equity research."}
+        if semantic:
+            ctx = ("PRESENTATION-ONLY EXAM: treat every number in the report as given and correct; do NOT check figures "
+                   "against outside data or your own knowledge. Judge only how the report presents itself and argues "
+                   "with its own numbers.\n")
+            rubric = ("Mark this analyst report like an exam script. Score each dimension 0-100: structure (logical order, "
+                      "conclusion up front, thesis developed, transitions), logic (claims supported by the report's own evidence, "
+                      "no contradictions, sound causal reasoning), writing (readable, concise, correct grammar), clarity "
+                      "(numbers labelled with units and periods, tables clear and consistent with text), forecast (forecasts "
+                      "explained and consistent with the report's own history), valuation (method explained, internally "
+                      "consistent with target and rating), risk (balanced, specific, quantified), tone (objective, not "
+                      "promotional), compliance (standard disclosures present). For each give one VERBATIM quote from the "
+                      "report as evidence, the issues, and concrete improvements.")
+            personas = {"pm": "You are a demanding examiner marking a sell-side analyst's report as an exam script; "
+                              "you care most about whether the argument is convincing and well organised.",
+                        "editor": "You are a research editor marking a sell-side analyst's report as an exam script; "
+                                  "you care most about readability, clarity of data presentation and professional standards."}
         # brief for external graders (e.g. Claude Code subagents on a subscription) - identical inputs to the API path
         with open(os.path.join(self.ctx.out_dir, "panel_brief.json"), "w", encoding="utf-8") as fh:
             json.dump({"personas": personas, "rubric": rubric, "context": ctx, "schema": schema, "report_text": self.text()}, fh, indent=1)
@@ -854,7 +893,7 @@ class RedTeamAgent(Agent):
     def run(self) -> list[str]:
         notes = []
         bb = self.ctx.bb
-        for f in bb["verification"]["findings"]:
+        for f in bb.get("verification", {}).get("findings", []):
             st = f.message
             for (m, fy), g in bb["golden_record"].items():
                 if g["status"] == "UNRESOLVED" and st.startswith(f"{m} FY{fy}:"):

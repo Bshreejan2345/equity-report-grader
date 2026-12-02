@@ -706,7 +706,7 @@ class ClarityAgent(Agent):
         s7 = 5 if re.search(r"fiscal year end|year[- ]end(?:s|ing)? (?:in )?(?:late )?(?:january|february|march|april|may|june|july|august|september|october|november|december)|fy ends", low) else 0
         if not s7:
             f.append(self.finding(dimension="clarity", severity="minor", deduction=5, location="report",
-                                  message="Fiscal calendar not stated (company has a non-December, 52/53-week year)",
+                                  message="Fiscal calendar not stated (fiscal year end / 52-53 week convention)",
                                   fix="State the fiscal year end (e.g. 'FY ends last Saturday of September')."))
         score = s1 + s2 + s3 + s4 + s5 + s6 + s7
         f += conf

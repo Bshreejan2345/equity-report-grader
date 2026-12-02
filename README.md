@@ -1,9 +1,12 @@
 # Equity report grader (multi-agent prototype)
 
-Scores a sell-side equity research report (PDF, DOCX, HTML, XML, JSON, TXT) for data accuracy, data clarity, analysis quality and communication, then lists what to improve, ranked by score impact.
+Scores a sell-side equity research report (PDF, DOCX, HTML, XML, JSON, TXT), then lists what to improve, ranked by score impact. There are two ways to judge a report:
+
+- `--mode full` (data-verified): checks every figure against SEC filings and vendor data, then judges the analysis.
+- `--mode semantic` (presentation-only exam): takes the numbers as given and marks the report like an exam script for structure, logic flow, readability, argument and data presentation. It returns marks per question and a Distinction/Merit/Pass/Fail band.
 
 - **[RUNNING.md](RUNNING.md)**: how to run it with no LLM, with Claude (VS Code or CLI), with Ollama, or with any OpenAI-compatible LLM.
-- **[AGENTS.md](AGENTS.md)**: all 29 agents, with their inputs, outputs and built-in cross-checks.
+- **[AGENTS.md](AGENTS.md)**: all 31 agents, with their inputs, outputs and built-in cross-checks.
 - `examples/`: scorecards for a flawed dummy report and a corrected control version.
 - `python build_bundle.py` builds `dist/equity_grader_bundle.zip` plus `dist/ALL_SOURCE.md` (every source line in one file).
 

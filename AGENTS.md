@@ -155,6 +155,17 @@ Rebuild financial tables into labeled claims: row label -> metric, column header
   - Unit hint required (caption or header) else claim flagged unlabeled
   - Row arithmetic re-checked by InternalConsistencyAgent
 
+### ReportBaselineAgent
+Presentation-only mode: treat the report's own historical table figures as the data, so every analysis agent judges the report against itself rather than against filings or vendors.
+
+- **Inputs:** table claims
+- **Outputs:** as-presented record (status AS_PRESENTED), last actual fiscal year
+- **Source access:** none (Broker / blackboard only)
+- **Built-in cross-checks:**
+  - Only columns marked A (or before the first E column) are treated as history
+  - Derived ratios recomputed from the report's own rows
+  - No external source is read
+
 ### ClaimExtractorAgent
 Extract numeric claims from prose (value, growth, margin), direction statements (X rose/fell in FY) and valuation parameters (price, target, upside, rating, WACC, terminal growth, TV share).
 
@@ -321,6 +332,21 @@ Check required research disclosures are present (certification, rating definitio
 - **Built-in cross-checks:**
   - Checklist driven (FINRA 2241 / MiFID II style items); presence only, not legal sign-off
   - 10 items: certification, rating definitions, conflicts, price date, distribution, disclaimer, named analyst, IB/compensation, price/rating history, risks-to-target statement
+
+### StructureFlowAgent
+Grade organisation and logical flow: does the report lead with its conclusion, follow a sensible order and build its argument?
+
+- **Inputs:** document sections, valuation parameters
+- **Outputs:** structure score, findings with locations
+- **Source access:** none (Broker / blackboard only)
+- **Built-in cross-checks:**
+  - Core sections present: summary, thesis, valuation, risks
+  - Canonical order: summary > thesis > financials > valuation > risks > disclosures
+  - Rating and target within the first 15% of the text
+  - Each key takeaway is developed later in the body
+  - Paragraph transitions (connectives) between ideas
+  - No section is a 450+ word wall of text
+  - One consistent rating throughout
 
 ### LLMGraderPanelAgent
 Two independent Claude graders (buy-side PM persona, editor/compliance persona) score the A4 rubric with verbatim evidence quotes; an adjudicator resolves gaps >15 pts; blended 50/50 with the rule-based score.

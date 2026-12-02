@@ -8,7 +8,7 @@
       "request": "launch",
       "module": "equity_grader.pipeline",
       "cwd": "${workspaceFolder}",
-      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+      "args": ["--mode", "${input:mode}", "--report", "${input:report}", "--ticker", "${input:ticker}",
                "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}"],
       "console": "integratedTerminal",
       "justMyCode": true
@@ -19,7 +19,7 @@
       "request": "launch",
       "module": "equity_grader.pipeline",
       "cwd": "${workspaceFolder}",
-      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+      "args": ["--mode", "${input:mode}", "--report", "${input:report}", "--ticker", "${input:ticker}",
                "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
                "--panel-file", "output/${input:outName}"],
       "console": "integratedTerminal"
@@ -30,7 +30,7 @@
       "request": "launch",
       "module": "equity_grader.pipeline",
       "cwd": "${workspaceFolder}",
-      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+      "args": ["--mode", "${input:mode}", "--report", "${input:report}", "--ticker", "${input:ticker}",
                "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
                "--llm", "--llm-backend", "cli", "--llm-effort", "medium"],
       "console": "integratedTerminal"
@@ -41,7 +41,7 @@
       "request": "launch",
       "module": "equity_grader.pipeline",
       "cwd": "${workspaceFolder}",
-      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+      "args": ["--mode", "${input:mode}", "--report", "${input:report}", "--ticker", "${input:ticker}",
                "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
                "--llm", "--llm-backend", "ollama", "--llm-model", "${input:ollamaModel}"],
       "console": "integratedTerminal"
@@ -52,7 +52,7 @@
       "request": "launch",
       "module": "equity_grader.pipeline",
       "cwd": "${workspaceFolder}",
-      "args": ["--report", "${input:report}", "--ticker", "${input:ticker}",
+      "args": ["--mode", "${input:mode}", "--report", "${input:report}", "--ticker", "${input:ticker}",
                "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
                "--llm", "--llm-backend", "openai", "--llm-base-url", "${input:baseUrl}", "--llm-model", "${input:apiModel}"],
       "console": "integratedTerminal"
@@ -67,6 +67,7 @@
     }
   ],
   "inputs": [
+    { "id": "mode", "type": "pickString", "description": "How to judge the report: full = verify figures against SEC/vendor data; semantic = presentation-only exam (numbers taken as given)", "options": ["full", "semantic"], "default": "full" },
     { "id": "report", "type": "promptString", "description": "Report file (PDF, DOCX, HTML, XML, JSON, TXT)",
       "default": "reports/dummy_AAPL_initiation.pdf" },
     { "id": "ticker", "type": "promptString", "description": "Ticker (US SEC filer)", "default": "AAPL" },

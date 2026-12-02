@@ -1,4 +1,4 @@
-﻿{
+{
   // Terminal > Run Task... (or Ctrl+Shift+P > "Tasks: Run Task")
   "version": "2.0.0",
   "tasks": [
@@ -6,7 +6,7 @@
       "label": "Grade report",
       "type": "process",
       "command": "${command:python.interpreterPath}",
-      "args": ["-m", "equity_grader.pipeline", "--report", "${input:report}", "--ticker", "${input:ticker}",
+      "args": ["-m", "equity_grader.pipeline", "--mode", "${input:mode}", "--report", "${input:report}", "--ticker", "${input:ticker}",
                "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}"],
       "options": { "cwd": "${workspaceFolder}" },
       "group": { "kind": "build", "isDefault": true },
@@ -16,7 +16,7 @@
       "label": "Grade report + import panel grades",
       "type": "process",
       "command": "${command:python.interpreterPath}",
-      "args": ["-m", "equity_grader.pipeline", "--report", "${input:report}", "--ticker", "${input:ticker}",
+      "args": ["-m", "equity_grader.pipeline", "--mode", "${input:mode}", "--report", "${input:report}", "--ticker", "${input:ticker}",
                "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
                "--panel-file", "output/${input:outName}"],
       "options": { "cwd": "${workspaceFolder}" },
@@ -26,7 +26,7 @@
       "label": "Grade report + local Ollama panel",
       "type": "process",
       "command": "${command:python.interpreterPath}",
-      "args": ["-m", "equity_grader.pipeline", "--report", "${input:report}", "--ticker", "${input:ticker}",
+      "args": ["-m", "equity_grader.pipeline", "--mode", "${input:mode}", "--report", "${input:report}", "--ticker", "${input:ticker}",
                "--knowledge-date", "${input:knowledgeDate}", "--out", "output/${input:outName}",
                "--llm", "--llm-backend", "ollama", "--llm-model", "${input:ollamaModel}"],
       "options": { "cwd": "${workspaceFolder}" },
@@ -66,6 +66,7 @@
     }
   ],
   "inputs": [
+    { "id": "mode", "type": "pickString", "description": "How to judge the report: full = verify figures against SEC/vendor data; semantic = presentation-only exam (numbers taken as given)", "options": ["full", "semantic"], "default": "full" },
     { "id": "report", "type": "promptString", "description": "Report file", "default": "reports/dummy_AAPL_initiation.pdf" },
     { "id": "ticker", "type": "promptString", "description": "Ticker", "default": "AAPL" },
     { "id": "knowledgeDate", "type": "promptString", "description": "Report date YYYY-MM-DD", "default": "2024-11-18" },

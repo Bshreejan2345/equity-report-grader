@@ -10,19 +10,38 @@ import re
 
 from ..core import Agent, Finding
 
-DIM_WEIGHTS = {  # overall points per dimension (sum = 100)
+DIM_WEIGHTS = {  # FULL (data-verified) mode: overall points per dimension (sum = 100)
     "accuracy": 35, "clarity": 15, "forecast": 10, "valuation": 10, "logic": 10, "risk": 10,
     "tone": 4, "writing": 3, "compliance": 3,
 }
 COMPONENTS = {"Data accuracy": ["accuracy"], "Data clarity": ["clarity"],
               "Analysis (forecast, valuation, logic, risk/QoE)": ["forecast", "valuation", "logic", "risk"],
               "Communication (tone, writing, compliance)": ["tone", "writing", "compliance"]}
+# SEMANTIC (presentation-only) mode: marked like an exam paper, numbers taken as given
+EXAM_QUESTIONS = [
+    ("Q1 Structure and logical flow", {"structure": 20}),
+    ("Q2 Argument quality and use of evidence", {"logic": 20}),
+    ("Q3 Readability and writing", {"writing": 15}),
+    ("Q4 Data presentation and internal consistency", {"clarity": 15}),
+    ("Q5 Forecast and valuation reasoning", {"forecast": 7.5, "valuation": 7.5}),
+    ("Q6 Balance and risk discussion", {"risk": 10}),
+    ("Q7 Tone and professional standards", {"tone": 3, "compliance": 2}),
+]
+EXAM_WEIGHTS = {d: w for _, ws in EXAM_QUESTIONS for d, w in ws.items()}
 EFFORT = {"accuracy": "medium", "clarity": "low", "forecast": "high", "valuation": "medium", "logic": "medium",
-          "risk": "medium", "tone": "low", "writing": "low", "compliance": "low"}
+          "risk": "medium", "tone": "low", "writing": "low", "compliance": "low", "structure": "medium"}
 
 
 def grade(s: float) -> str:
     return "A" if s >= 85 else "B" if s >= 75 else "C" if s >= 65 else "D" if s >= 50 else "F"
+
+
+def exam_band(s: float) -> str:
+    return "Distinction" if s >= 85 else "Merit" if s >= 70 else "Pass" if s >= 55 else "Fail"
+
+
+def weights_for(mode: str) -> dict:
+    return EXAM_WEIGHTS if mode == "semantic" else DIM_WEIGHTS
 
 
 class RunHealthAgent(Agent):
@@ -41,6 +60,18 @@ class RunHealthAgent(Agent):
                 if not re.fullmatch(r"(19|20)\d{2}", t.strip()) and len(t.strip()) > 1]
         captured = {c["raw"].split("|")[-1].strip() for c in bb.get("claims", [])}
         coverage = sum(1 for t in toks if t.strip() in captured or any(t.strip() in c for c in captured)) / max(len(toks), 1)
+        llm = bb.get("llm_panel", {})
+        if self.ctx.config.get("mode") == "semantic":
+            reasons = []
+            if not bb.get("golden_record"):
+                reasons.append("no financial table found: forecast/consistency checks had no numbers to work with")
+            h = {"mode": "semantic", "numeric_coverage": round(coverage, 3), "source_agreement": None, "unresolved_fields": 0,
+                 "unresolved_used_by_report": [], "llm_panel": llm.get("enabled", False),
+                 "llm_note": None if llm.get("enabled") else "rule-based graders only (LLM panel not run)",
+                 "provisional": bool(reasons), "reasons": reasons}
+            bb["health"] = h
+            self.log("health", **h)
+            return h
         st = bb["reconciliation"]["status"].values()
         good = sum(s["status"] in ("MATCH", "MATCH_AFTER_NORMALIZATION", "EXPLAINED_VARIANCE") for s in st)
         agreement = good / max(len(st), 1)
@@ -53,8 +84,7 @@ class RunHealthAgent(Agent):
             reasons.append(f"source agreement {agreement:.0%} < 90%")
         if used:
             reasons.append(f"report claims rely on unresolved benchmark(s): {', '.join(used)}")
-        llm = bb.get("llm_panel", {})
-        h = {"numeric_coverage": round(coverage, 3), "source_agreement": round(agreement, 3), "unresolved_fields": len(unresolved),
+        h = {"mode": "full", "numeric_coverage": round(coverage, 3), "source_agreement": round(agreement, 3), "unresolved_fields": len(unresolved),
              "unresolved_used_by_report": used, "llm_panel": llm.get("enabled", False),
              "llm_note": None if llm.get("enabled") else "rule-based graders only (LLM panel not run)",
              "provisional": bool(reasons), "reasons": reasons}
@@ -74,16 +104,36 @@ class ScorecardAgent(Agent):
 
     def run(self) -> dict:
         bb = self.ctx.bb
-        dims = {"accuracy": bb["verification"]["score"], "clarity": bb["clarity"]["score"]}
+        mode = self.ctx.config.get("mode", "full")
+        W = weights_for(mode)
+        bb["weights"] = W
+        dims = {"clarity": bb["clarity"]["score"]}
+        if mode != "semantic":
+            dims["accuracy"] = bb["verification"]["score"]
         panel = bb.get("llm_panel", {}).get("scores", {}) if bb.get("llm_panel", {}).get("enabled") else {}
         blended = {}
-        for d, res in bb["a4"].items():
+        for d, res in list(bb["a4"].items()) + ([("clarity", bb["clarity"])] if mode == "semantic" else []):
             dims[d] = res["score"]
             if d in panel:
                 blended[d] = {"rule_based": res["score"], "llm": panel[d]}
                 dims[d] = round(0.5 * res["score"] + 0.5 * panel[d], 1)
-        assert sum(DIM_WEIGHTS.values()) == 100
-        overall = sum(DIM_WEIGHTS[d] * dims.get(d, 0) / 100 for d in DIM_WEIGHTS)
+        assert abs(sum(W.values()) - 100) < 1e-9
+        overall = sum(W[d] * dims.get(d, 0) / 100 for d in W)
+        if mode == "semantic":
+            marks = []
+            for q, ws in EXAM_QUESTIONS:
+                got = sum(w * dims.get(d, 0) / 100 for d, w in ws.items())
+                fs = [f for d in ws for f in (bb["a4"].get(d, {}).get("findings", []) if d != "clarity" else bb["clarity"]["findings"])
+                      if f.deduction > 0]
+                fs.sort(key=lambda f: -f.deduction)
+                comment = "; ".join(f.message for f in fs[:2]) if fs else "Strong answer: no deductions."
+                marks.append({"question": q, "awarded": round(got, 1), "available": sum(ws.values()), "comment": comment})
+            sc = {"mode": "semantic", "overall": round(overall, 1), "grade": grade(overall), "band": exam_band(overall),
+                  "dimensions": dims, "marks": marks, "gates": [], "blended": blended,
+                  "provisional": bb["health"]["provisional"], "components": {}, "component_max": {}}
+            bb["scorecard"] = sc
+            self.log("scored", overall=sc["overall"], band=sc["band"])
+            return sc
         gates = []
         crit = [f for f in bb["verification"]["findings"] if f.severity == "critical"]
         if crit:
@@ -95,7 +145,7 @@ class ScorecardAgent(Agent):
             gates.append("Red QoE flag not addressed: -5")
         comps = {name: round(sum(DIM_WEIGHTS[d] * dims[d] / 100 for d in ds), 1) for name, ds in COMPONENTS.items()}
         maxes = {name: sum(DIM_WEIGHTS[d] for d in ds) for name, ds in COMPONENTS.items()}
-        sc = {"overall": round(overall, 1), "grade": grade(overall), "dimensions": dims, "components": comps,
+        sc = {"mode": "full", "overall": round(overall, 1), "grade": grade(overall), "dimensions": dims, "components": comps,
               "component_max": maxes, "gates": gates, "blended": blended, "provisional": bb["health"]["provisional"]}
         bb["scorecard"] = sc
         self.log("scored", overall=sc["overall"], grade=sc["grade"], gates=gates)
@@ -116,11 +166,15 @@ class ImprovementAgent(Agent):
         bb = self.ctx.bb
         sc = bb["scorecard"]
         dims = sc["dimensions"]
-        by_dim: dict[str, list[Finding]] = {"accuracy": bb["verification"]["findings"], "clarity": bb["clarity"]["findings"]}
+        W = bb.get("weights", DIM_WEIGHTS)
+        ver = bb.get("verification", {})
+        by_dim: dict[str, list[Finding]] = {"clarity": bb["clarity"]["findings"]}
+        if ver:
+            by_dim["accuracy"] = ver["findings"]
         for d, res in bb["a4"].items():
             by_dim[d] = res["findings"]
         items = []
-        cap_extra = {"accuracy": max(0.0, bb["verification"].get("score_uncapped", 0) - bb["verification"]["score"])}
+        cap_extra = {"accuracy": max(0.0, ver.get("score_uncapped", 0) - ver.get("score", 0))} if ver else {}
         for d, fs in by_dim.items():
             fs = [f for f in fs if f.deduction > 0]
             extra = cap_extra.get(d, 0.0)
@@ -128,9 +182,9 @@ class ImprovementAgent(Agent):
             tot = sum(f.deduction for f in fs)
             lost = 100 - dims.get(d, 100) - extra   # points lost to the findings themselves
             for f in fs:
-                uplift = (f.deduction / tot) * lost * DIM_WEIGHTS.get(d, 0) / 100 if tot else 0
+                uplift = (f.deduction / tot) * lost * W.get(d, 0) / 100 if tot else 0
                 if f in crit and extra:  # a score cap is lifted only by fixing the critical finding(s)
-                    uplift += extra / len(crit) * DIM_WEIGHTS.get(d, 0) / 100
+                    uplift += extra / len(crit) * W.get(d, 0) / 100
                 prio = "P1" if f.severity == "critical" or uplift >= 1.5 else "P2" if uplift >= 0.5 else "P3"
                 items.append({"priority": prio, "dimension": d, "uplift": round(uplift, 2), "effort": EFFORT.get(d, "medium"),
                               "issue": f.message, "where": f.location, "fix": f.fix, "evidence": f.evidence, "severity": f.severity})
@@ -151,9 +205,9 @@ class ImprovementAgent(Agent):
                 seen.add(i["fix"])
                 quick.append(i)
         quick = quick[:6]
-        strengths = [d for d, s in dims.items() if s >= 85]
+        strengths = [d for d, s in dims.items() if s >= 85 and W.get(d, 0) > 0]
         pipeline = [{"field": f"{e['metric']} FY{e['fiscal_year']}", "question": e["question_for_user"],
-                     "tested": e["hypotheses_tested"]} for e in bb["reconciliation"]["escalations"]]
+                     "tested": e["hypotheses_tested"]} for e in bb.get("reconciliation", {}).get("escalations", [])]
         llm_ideas = bb.get("llm_panel", {}).get("improvements", [])
         plan = {"items": items, "p1_uplift": round(p1_uplift, 1), "potential_after_p1": round(potential, 1),
                 "potential_grade": grade(potential), "quick_wins": quick, "strengths": strengths,

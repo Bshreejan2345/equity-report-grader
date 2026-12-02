@@ -1,6 +1,6 @@
 # How to run the equity report grader
 
-The grader is 29 agents in plain Python. The rule-based agents always run and need **no LLM**. An LLM is only used for the optional two-grader panel: a portfolio-manager grader and an editor grader, plus a tie-breaker when they disagree. You can run that panel on Claude, on a local model through Ollama, or on any OpenAI-compatible LLM.
+The grader is 31 agents in plain Python. The rule-based agents always run and need **no LLM**. An LLM is only used for the optional two-grader panel: a portfolio-manager grader and an editor grader, plus a tie-breaker when they disagree. You can run that panel on Claude, on a local model through Ollama, or on any OpenAI-compatible LLM.
 
 ## 1. Install (once)
 
@@ -17,7 +17,22 @@ python make_dummy_report.py
 
 The first run downloads SEC EDGAR data into `cache/`, so it needs internet. Later runs reuse the cache.
 
-## 2. Run with rules only (no LLM)
+## 2. Choose how the report is judged (`--mode`)
+
+| Mode | What it does | Needs | Output |
+|---|---|---|---|
+| `full`: data-verified | Pulls the company's SEC filings and vendor data, reconciles them, checks every figure in the report, reads the 10-K for earnings quality, then judges the analysis and writing | A US SEC filer, a ticker and the publication date | Score out of 100 and an Aâ€“F grade |
+| `semantic`: presentation-only exam | Takes the report's numbers as given and marks it like an exam script: structure and logical flow, argument and evidence, readability, data presentation, forecast and valuation reasoning, risk balance, tone | Just the report: any company, any market, no internet needed | Marks out of 100 by question, plus a Distinction / Merit / Pass / Fail band |
+
+If you leave out `--mode` in a terminal, the program asks you to choose. Exam bands: Distinction 85+, Merit 70â€“84, Pass 55â€“69, Fail below 55.
+
+```powershell
+python -m equity_grader.pipeline --mode semantic --report reports/dummy_AAPL_initiation.pdf --out output/exam1
+```
+
+The exam also checks the report against itself. In the dummy report, it catches an upside that doesn't match the target and price, narrative figures that contradict its own tables, and a DCF whose equity bridge gives $192 per share, not the $260 target.
+
+## 3. Run with rules only (no LLM)
 
 ```powershell
 python -m equity_grader.pipeline --report reports/dummy_AAPL_initiation.pdf --ticker AAPL --knowledge-date 2024-11-18 --out output/run1
@@ -32,7 +47,7 @@ Open `output/run1/scorecard.md`. Its last section, "What could be improved", is 
 | `--knowledge-date` | The report's publication date. All data is taken as of this date |
 | `--out` | The output folder |
 
-## 3. Add an LLM grader panel
+## 4. Add an LLM grader panel
 
 Pick **one** option. Every option reads the same `panel_brief.json` (the report text, filing facts, earnings-quality flags and rubric) and returns the same JSON. Any grade whose evidence quote is not found word for word in the report is thrown away, so a model that invents quotes can't move the score.
 
@@ -106,19 +121,19 @@ Open `output/<run>/panel_brief.json`, paste it into any LLM chat, and ask for th
 python -m equity_grader.pipeline --report <report> --out output/<run> --panel-file output/<run>
 ```
 
-## 4. Running from VS Code without chat
+## 5. Running from VS Code without chat
 
 - **Terminal > Run Task** (Ctrl+Shift+B): Grade report, Grade report + local Ollama panel, Grade report + import panel grades, Build dummy reports, Build bundle, Regenerate AGENTS.md, Install requirements.
 - **Run and Debug** (Ctrl+Shift+D, then F5): the same runs, plus Claude CLI and OpenAI-compatible options. You can set breakpoints in any agent.
 - Tasks and debug configs use the interpreter you select once with Ctrl+Shift+P > "Python: Select Interpreter". This needs the Python extension (by Microsoft).
 
-## 5. Privacy and data
+## 6. Privacy and data
 
 - **Rules only and Ollama:** the report stays on your machine. Only public SEC data is downloaded.
 - **Claude, OpenAI-compatible and Anthropic API options:** the report text is sent to that provider. Check that you are allowed to share the report.
 - **FactSet data is a mock fixture** built from the filings, with realistic quirks added. Its prices and consensus figures are illustrative. Implement `FactSetLiveAdapter` in `equity_grader/agents/sources.py` to use the real feed.
 
-## 6. What is where
+## 7. What is where
 
 | Path | Contents |
 |---|---|
@@ -129,6 +144,7 @@ python -m equity_grader.pipeline --report <report> --out output/<run> --panel-fi
 | `equity_grader/agents/qoe.py` | Quality of earnings from the 10-K |
 | `equity_grader/agents/report.py` | Ingestion, table and claim extraction, labeling, verification, consistency, clarity |
 | `equity_grader/agents/semantics.py` | Forecast, valuation, logic, risk, tone, writing, compliance, LLM panel, red team |
+| `equity_grader/agents/presentation.py` | Presentation-only mode: report-as-data baseline, structure and logical flow |
 | `equity_grader/agents/scoring.py` | Run health, scorecard, improvement plan |
 | `equity_grader/pipeline.py` | Orchestrator, output writer, command-line interface |
 | `AGENTS.md` | Every agent's mission, inputs, outputs and built-in cross-checks |

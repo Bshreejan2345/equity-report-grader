@@ -7,8 +7,12 @@ description: Grade an equity research report with the multi-agent grader in this
 
 Arguments (ask only for what is missing; the user may give them inline):
 - report path (PDF, DOCX, HTML, XML, JSON or TXT)
-- ticker (US SEC filer)
-- report publication date YYYY-MM-DD (the knowledge date; data is pulled as of this date)
+- **mode**: ask the user to choose if they haven't said:
+  - `full` (data-verified): every figure is checked against SEC filings and vendor data, then the analysis is judged. Needs a US SEC filer.
+  - `semantic` (presentation-only exam): the report's numbers are taken as given, and the report is marked like an exam script on structure, logic flow, readability, argument and data presentation. Works for any company or market, and no external data is read.
+- ticker and report publication date YYYY-MM-DD: **full mode only**
+
+Add `--mode <mode>` to every pipeline command below. In semantic mode, leave out `--ticker` and `--knowledge-date`.
 
 Python (call it `$py`): use `python` if it is on PATH; otherwise `"$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"` on Windows, or `python3` on macOS/Linux. Run every command from the repo root.
 Output folder: `output/<file-stem>` (call it `<out>`).
@@ -31,7 +35,7 @@ Output folder: `output/<file-stem>` (call it `<out>`).
    `& $py -m equity_grader.pipeline --report <report> --ticker <ticker> --knowledge-date <date> --out <out> --panel-file <out>`
 
 5. **Report back** from `<out>/scorecard.md`, briefly:
-   - The overall score, the grade, and whether it is provisional (and why).
+   - The overall score, the grade, and whether it is provisional (and why). In semantic mode, give the exam mark, the band (Distinction/Merit/Pass/Fail) and the marks-by-question table.
    - A table of dimension scores: rules vs PM vs editor.
    - The top 5 items from section 7, "What could be improved", each with its estimated uplift and location.
    - Any "Data questions for you" (reconciliation escalations): ask the user these, do not answer them yourself.
