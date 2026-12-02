@@ -2,6 +2,37 @@
 
 The grader is 32 agents in plain Python. The rule-based agents always run and need **no LLM**. An LLM is only used for the optional two-grader panel: a portfolio-manager grader and an editor grader, plus a tie-breaker when they disagree. You can run that panel on Claude, on a local model through Ollama, or on any OpenAI-compatible LLM.
 
+## 0. Desktop app (Windows)
+
+The easiest way in. It runs the same 32 agents as the command line, in a window.
+
+**Open it:**
+- Built app: double-click **Equity Report Grader** on the desktop, or `dist\EquityGrader\EquityGrader.exe`. No Python needed. To share it, send `dist\EquityGrader-windows.zip`; the other person unzips it and runs `EquityGrader.exe` (keep the `_internal` folder next to it).
+- From the source: double-click `EquityGrader.pyw`, or run `python -m equity_grader.app`.
+
+**Use it:**
+1. **Report:** Browse to a PDF, Word, HTML, XML, JSON or text file, or press **Try a sample**.
+2. **How to judge it:** Data-verified (enter the ticker and publication date) or Presentation-only exam.
+3. **AI grader panel (optional):** Off, Ollama, an OpenAI-compatible server, the Claude Code CLI, or the Anthropic API. An API key typed here is used for that run only and never saved.
+4. **Save results to:** leave blank for `Documents\EquityGrader\<report>`.
+5. Press **Grade report**. The **Agents** tab shows each agent running and finishing; select one to see its job and cross-checks.
+
+**Results tabs:**
+- **Conclusion:** the verdict, the argument chain as coloured tiles (green holds, amber weak, red breaks; the outlined tile is the first break; click any tile), and the root causes. Click a cause for its quotes, sources and fixes.
+- **Scores:** marks by exam question or score by component, plus every dimension.
+- **Fix list:** every fix with priority, estimated uplift and location.
+- **Full report** and **Log**.
+- **Open scorecard**, **Open diagnosis** and **Open folder** open the saved files. **File > Open previous result** reloads any earlier run from its `scorecard.json`.
+
+**Rebuild the .exe** after changing the code:
+```powershell
+python -m pip install pyinstaller pillow
+```
+```powershell
+python build_app.py --shortcut
+```
+The build is in `dist\EquityGrader\`. The app caches SEC downloads in `%LOCALAPPDATA%\EquityGrader\cache`.
+
 ## 1. Install (once)
 
 1. Install Python 3.10 or newer from python.org (tick "Add to PATH").
@@ -153,5 +184,7 @@ python -m equity_grader.pipeline --report <report> --out output/<run> --panel-fi
 | `equity_grader/agents/scoring.py` | Run health, scorecard, improvement plan |
 | `equity_grader/agents/diagnosis.py` | The conclusion: root causes, sources, fixes, argument chain |
 | `equity_grader/pipeline.py` | Orchestrator, output writer, command-line interface |
+| `equity_grader/app.py` | Windows desktop app |
+| `EquityGrader.pyw`, `build_app.py` | App launcher; builds `EquityGrader.exe` |
 | `AGENTS.md` | Every agent's mission, inputs, outputs and built-in cross-checks |
 | `examples/` | Scorecards and diagnoses for the flawed and corrected dummy reports, in both modes |

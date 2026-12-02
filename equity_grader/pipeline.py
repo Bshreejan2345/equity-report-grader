@@ -113,35 +113,52 @@ A4_AGENTS = (ForecastReasonablenessAgent, ValuationIntegrityAgent, ArgumentLogic
 L5_AGENTS = (RedTeamAgent, RunHealthAgent, ScorecardAgent, ImprovementAgent, DiagnosisAgent)
 
 
+def default_cache_dir() -> str:
+    """Repo checkout: <repo>/cache. Frozen app (.exe): %LOCALAPPDATA%/EquityGrader/cache (the bundle is read-only)."""
+    if getattr(sys, "frozen", False):
+        return os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "EquityGrader", "cache")
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cache")
+
+
 def run(report: str, ticker: str, kd: str, out_dir: str, use_llm: bool, backend: str = "api", model: str | None = None,
-        effort: str = "medium", panel_file: str | None = None, base_url: str | None = None, mode: str = "full") -> dict:
+        effort: str = "medium", panel_file: str | None = None, base_url: str | None = None, mode: str = "full",
+        progress=None, cache_dir: str | None = None) -> dict:
     """mode 'full'     : data-verified - SEC filings + vendor data are reconciled and every figure is checked.
        mode 'semantic' : presentation-only exam - the report's numbers are taken as given; only how it presents and
-                         argues is marked. No external data is read, so any company/market works."""
+                         argues is marked. No external data is read, so any company/market works.
+       progress(event, agent_name) is called with 'start' / 'done' around every agent (used by the desktop app)."""
     os.makedirs(out_dir, exist_ok=True)
-    cache = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cache")
+    cache = cache_dir or default_cache_dir()
+    note = progress or (lambda *_: None)
+
+    def step(agent):
+        note("start", agent.NAME)
+        res = agent.run()
+        note("done", agent.NAME)
+        return res
     audit = AuditLog()
     broker = Broker(audit)
     bb = Blackboard()
     llm = LLM(use_llm, backend, model, effort, panel_file, base_url)
     if use_llm and not llm.enabled:
         print(f"WARNING: LLM panel disabled - {llm.error}")
+        note("warning", f"LLM panel disabled - {llm.error}")
     ctx = RunContext(ticker, kd, report, out_dir, audit, broker, bb, llm, config={"mode": mode})
     audit.log("orchestrator", "mode", {"mode": mode})
 
     if mode == "semantic":
         for cls in (IngestionAgent, TableExtractorAgent, ReportBaselineAgent, ClaimExtractorAgent, LabelerAgent,
                     InternalConsistencyAgent, ClarityAgent):
-            cls(ctx).run()
+            step(cls(ctx))
         for cls in A4_AGENTS + L5_AGENTS:
-            cls(ctx).run()
+            step(cls(ctx))
         write_outputs(ctx)
         return bb["scorecard"]
 
     ed = EdgarAdapter(cache)
     broker.register_source("edgar", ed)
 
-    EntityResolutionAgent(ctx).run()
+    step(EntityResolutionAgent(ctx))
     fx = os.path.join(cache, f"factset_mock_{ticker}_{kd}.json")
     if not os.path.exists(fx):
         build_factset_fixture(ed, kd, bb["entity"]["fy_ends"], fx, ticker)
@@ -150,18 +167,19 @@ def run(report: str, ticker: str, kd: str, out_dir: str, use_llm: bool, backend:
     # L1 blind pulls
     sources = {a.NAME: a for a in (EdgarFilingAgent(ctx), FactSetAgent(ctx))}
     for a in sources.values():
-        a.run()
-    MarketDataAgent(ctx).run()
+        step(a)
+    note("done", "SelfCheckAgent")  # runs inside each source agent before it submits
+    step(MarketDataAgent(ctx))
     # L2
-    ReconciliationAgent(ctx, sources).run()
-    GoldenRecordAgent(ctx).run()
-    QualityOfEarningsAgent(ctx).run()
+    step(ReconciliationAgent(ctx, sources))
+    step(GoldenRecordAgent(ctx))
+    step(QualityOfEarningsAgent(ctx))
     # L3
     for cls in (IngestionAgent, TableExtractorAgent, ClaimExtractorAgent, LabelerAgent, VerifierAgent, InternalConsistencyAgent, ClarityAgent):
-        cls(ctx).run()
+        step(cls(ctx))
     # L4 + L5
     for cls in A4_AGENTS + L5_AGENTS:
-        cls(ctx).run()
+        step(cls(ctx))
 
     # isolation proof: a report agent must not be able to read a source
     try:

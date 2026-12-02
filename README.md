@@ -5,6 +5,7 @@ Scores a sell-side equity research report (PDF, DOCX, HTML, XML, JSON, TXT), the
 - `--mode full` (data-verified): checks every figure against SEC filings and vendor data, then judges the analysis.
 - `--mode semantic` (presentation-only exam): takes the numbers as given and marks the report like an exam script for structure, logic flow, readability, argument and data presentation. It returns marks per question and a Distinction/Merit/Pass/Fail band.
 
+- **Desktop app (Windows):** double-click `EquityGrader.pyw`, or build `EquityGrader.exe` with `python build_app.py --shortcut`. Pick a report, choose the mode, press Grade, and watch the 32 agents work; the results open in tabs (conclusion, scores, fix list, full report). See [RUNNING.md](RUNNING.md#0-desktop-app-windows).
 - **[RUNNING.md](RUNNING.md)**: how to run it with no LLM, with Claude (VS Code or CLI), with Ollama, or with any OpenAI-compatible LLM.
 Every run opens with a **conclusion**: what went wrong, the root causes ranked by points lost, the source each one was checked against, how to fix it, and the point where the report's argument first breaks down.
 
@@ -65,5 +66,8 @@ equity_grader/
   agents/scoring.py    L5: run health, scorecard, improvement plan
   agents/diagnosis.py  L5: the conclusion - root causes, sources, fixes, where the logic breaks
   pipeline.py      orchestrator + report writer
+  app.py           Windows desktop app (tkinter): set up a run, live agent status, results in tabs
+EquityGrader.pyw       double-click launcher for the desktop app
+build_app.py           builds dist/EquityGrader/EquityGrader.exe (PyInstaller) + a zip to share
 make_dummy_report.py   dummy report (with planted errors) + corrected control version
 ```

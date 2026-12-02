@@ -10,7 +10,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 INCLUDE_DIRS = ["equity_grader", ".vscode", ".claude/skills", "reports", "examples"]
 INCLUDE_FILES = ["README.md", "RUNNING.md", "AGENTS.md", "requirements.txt", "make_dummy_report.py", "build_bundle.py",
-                 ".gitignore"]
+                 "EquityGrader.pyw", "build_app.py", ".gitignore"]
 SKIP = {"__pycache__", "cache", "output", "dist"}
 TEXT_EXT = {".py", ".md", ".json", ".txt"}
 LANG = {".py": "python", ".md": "markdown", ".json": "jsonc", ".txt": "text"}
